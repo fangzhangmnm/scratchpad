@@ -10,7 +10,7 @@
 
 代码流程图（用户动作 → 各层 → 落盘 / 上屏）= `ai-docs/20261210-pipelines.md`；改流程（新工具、新的共用流程、改某一步）同一个提交更新它。
 
-- `src/engine/` = 白板引擎，由本仓维护（user 12-09：「作为引擎的话这个库就是scratch pad负责维护」）；`src/shell/` = ScratchPad 自己的全屏外壳，是引擎的第一个宿主。别的宿主还没接（工单 = 家族根 `ai-docs/20261209-whiteboard-engine-and-lecture-slop-dock.md`）。
+- `src/engine/` = 白板引擎，由本仓维护（user 12-09：「作为引擎的话这个库就是scratch pad负责维护」）；`src/shell/` = ScratchPad 自己的全屏外壳，是引擎的第一个宿主。第二个宿主 = Lecture Slop 的白板停靠窗（2026-12-10 白板工单第 5 件，装的是开发期 0.0.0 的包；工单 = 家族根 `ai-docs/20261209-whiteboard-engine-and-lecture-slop-dock.md`）。
 - 引擎不碰本机存储、不联网、不在整个页面上挂监听、不 import 引擎外面的东西：`test/engine-guard.test.mjs` 机械地查，`npm test` 和 `scripts/build.sh` 都跑。
 - 外壳只从 `src/engine/index.ts` 拿东西。对宿主的类型全在 `src/engine/host-types.ts`；宿主拿不到条目（笔画、文字块），只拿得到整包字节。
 - **引擎打成包给别的 app 用**（2026-12-10，白板工单第 4 件；added by Claude Fable 5.2）：包名 `@internal/whiteboard`，清单 = `src/engine/package.json`，写给宿主的说明 = `src/engine/README.md`。`bash scripts/engine-pack.sh` 打包（仓根的 tgz 和 `build/` 不进 git）；`engine-dev-install.sh` 开发期装进宿主的工作分支；`engine-release.sh` 发版（标签 `whiteboard-v<版本>`，和 app 的版本号是两套）；`engine-pull-package.sh` 宿主收货。**现在是开发期 0.0.0：第一个版本号要等 user 看过真实的导出面；升小号、大号先问 user（家规）。** ScratchPad 自己不装包，外壳直接用源。
