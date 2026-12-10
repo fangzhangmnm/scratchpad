@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" font-family="-apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+<rect width="1200" height="800" fill="#faf8f3"/>
+<text x="50.0" y="40.0" font-size="22" fill="#2b2a27" text-anchor="start" font-weight="700" >ScratchPad 大局图</text>
+<text x="250.0" y="40.0" font-size="13" fill="#6b665c" text-anchor="start" font-weight="400" >2026-12-09 · 引擎和全屏外壳分开之后 · 方块的面积 = 行数</text>
+<rect x="36" y="58" width="1128" height="170" rx="10" fill="#f1ede3" stroke="#d8d2c4"/>
+<rect x="50.0" y="92" width="396.7" height="110" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
+<text x="60.0" y="114.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >app.ts</text>
+<text x="436.7" y="114.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >404 行</text>
+<text x="60.0" y="136.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >启动 + 界面绑定 + 主题</text>
+<text x="60.0" y="153.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >把「变了」落本机库</text>
+<rect x="454.7" y="92" width="268.0" height="110" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
+<text x="464.7" y="114.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >export.ts</text>
+<text x="712.7" y="114.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >273 行</text>
+<text x="464.7" y="136.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >PNG / PDF</text>
+<text x="464.7" y="153.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >复制 / 分享</text>
+<rect x="730.7" y="92" width="125.7" height="110" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
+<text x="740.7" y="114.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >sw-update.ts</text>
+<text x="740.7" y="132.0" font-size="12" fill="#6b665c" text-anchor="start" font-weight="400" >128 行</text>
+<text x="740.7" y="152.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >离线壳更新</text>
+<rect x="864.4" y="92" width="113.9" height="110" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
+<text x="874.4" y="114.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >db.ts</text>
+<text x="874.4" y="132.0" font-size="12" fill="#6b665c" text-anchor="start" font-weight="400" >116 行</text>
+<text x="874.4" y="152.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >本机库</text>
+<rect x="986.3" y="92" width="51.1" height="110" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
+<text x="1011.8" y="147.0" font-size="11.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 1011.8 147.0)" dominant-baseline="middle">keyboard · 52</text>
+<rect x="1045.3" y="92" width="45.2" height="110" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
+<text x="1067.9" y="147.0" font-size="9.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 1067.9 147.0)" dominant-baseline="middle">platform-guards · 46</text>
+<rect x="1098.5" y="92" width="24.5" height="110" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
+<text x="1110.7" y="147.0" font-size="9.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 1110.7 147.0)" dominant-baseline="middle">katex-loader · 25</text>
+<text x="50.0" y="80.0" font-size="15" fill="#2b2a27" text-anchor="start" font-weight="700" >外壳 src/shell/</text>
+<text x="174.0" y="80.0" font-size="12.5" fill="#6b665c" text-anchor="start" font-weight="400" >1044 行 · ScratchPad 这个 app 自己：页面和菜单、本机存储、导出、主题、键盘、离线壳</text>
+<path d="M200 216 V240" stroke="#8a8478" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M430 216 V240" stroke="#8a8478" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M700 216 V240" stroke="#8a8478" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M950 216 V240" stroke="#8a8478" stroke-width="1.5" marker-end="url(#a)"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8a8478"/></marker></defs>
+<rect x="50" y="246" width="1100" height="58" rx="8" fill="#2b2a27"/>
+<text x="66.0" y="270.0" font-size="15" fill="#faf8f3" text-anchor="start" font-weight="700" >Whiteboard（whiteboard.ts + index.ts）</text>
+<text x="1134.0" y="270.0" font-size="13" fill="#cfc9bb" text-anchor="end" font-weight="400" >203 行</text>
+<text x="66.0" y="291.0" font-size="12.5" fill="#cfc9bb" text-anchor="start" font-weight="400" >外壳进引擎只有这一个入口：给一个容器、读进笔画、听「变了」、undo、设工具和视图、交 KaTeX。引擎报事件不带文案。</text>
+<rect x="36" y="330" width="1128" height="352" rx="10" fill="#e9eef2" stroke="#c3ccd4"/>
+<rect x="50.0" y="370" width="540.6" height="170" rx="6" fill="#ffffff" stroke="#b4531a" stroke-width="2.5"/>
+<text x="60.0" y="392.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >input.ts</text>
+<text x="580.6" y="392.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >851 行</text>
+<text x="60.0" y="414.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >指针 / 滚轮 → 动作；多指手势、手掌四层</text>
+<text x="60.0" y="431.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >五种工具（笔、橡皮、平移、文字、套索）都在这里</text>
+<text x="60.0" y="530.0" font-size="11.5" fill="#8a8478" text-anchor="start" font-weight="400" >用到：board、edits</text>
+<rect x="598.6" y="370" width="367.8" height="170" rx="6" fill="#ffffff" stroke="#b4531a" stroke-width="2.5"/>
+<text x="608.6" y="392.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >board.ts</text>
+<text x="956.5" y="392.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >579 行</text>
+<text x="608.6" y="414.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >画布 + 视图 + 渲染 + 网格</text>
+<text x="608.6" y="431.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >正在画的笔画、选区和套索也在这里</text>
+<text x="608.6" y="530.0" font-size="11.5" fill="#8a8478" text-anchor="start" font-weight="400" >用到：stroke-store</text>
+<rect x="50.0" y="554" width="375.1" height="112" rx="6" fill="#ffffff" stroke="#9aa7b3" stroke-width="1"/>
+<text x="60.0" y="576.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >textbox.ts</text>
+<text x="415.1" y="576.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >389 行</text>
+<text x="60.0" y="598.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >文字和公式框（浮在画布上的 DOM）</text>
+<text x="60.0" y="615.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >KaTeX 宿主交，可以不交</text>
+<text x="60.0" y="656.0" font-size="11.5" fill="#8a8478" text-anchor="start" font-weight="400" >用到：board、edits</text>
+<rect x="433.1" y="554" width="180.3" height="112" rx="6" fill="#ffffff" stroke="#9aa7b3" stroke-width="1"/>
+<text x="443.1" y="576.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >stroke-store.ts</text>
+<text x="603.4" y="576.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >187 行</text>
+<text x="443.1" y="598.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >笔画仓：发 id</text>
+<text x="443.1" y="615.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >命中、套索</text>
+<text x="443.1" y="656.0" font-size="11.5" fill="#8a8478" text-anchor="start" font-weight="400" >谁也不用</text>
+<rect x="621.4" y="554" width="116.7" height="112" rx="6" fill="#ffffff" stroke="#9aa7b3" stroke-width="1"/>
+<text x="631.4" y="576.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >types.ts</text>
+<text x="631.4" y="594.0" font-size="12" fill="#6b665c" text-anchor="start" font-weight="400" >121 行</text>
+<text x="631.4" y="614.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >类型</text>
+<rect x="746.1" y="554" width="95.5" height="112" rx="6" fill="#ffffff" stroke="#9aa7b3" stroke-width="1"/>
+<text x="793.8" y="610.0" font-size="11.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 793.8 610.0)" dominant-baseline="middle">edits · 99</text>
+<rect x="849.6" y="554" width="29.9" height="112" rx="6" fill="#ffffff" stroke="#9aa7b3" stroke-width="1"/>
+<text x="864.5" y="610.0" font-size="11.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 864.5 610.0)" dominant-baseline="middle">history · 31</text>
+<text x="50.0" y="354.0" font-size="15" fill="#2b2a27" text-anchor="start" font-weight="700" >引擎 src/engine/</text>
+<text x="180.0" y="354.0" font-size="12.5" fill="#6b665c" text-anchor="start" font-weight="400" >2460 行 · 不碰本机存储、不联网、不在整个页面上挂监听、不引用引擎外面的文件（守卫测试每次构建都查）</text>
+<text x="988.5" y="392.0" font-size="12.5" fill="#b4531a" text-anchor="start" font-weight="700" >橙框 = 最挤的两处</text>
+<text x="988.5" y="414.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >input.ts：落笔、移动、抬笔</text>
+<text x="988.5" y="431.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >三个函数各 150 / 111 / 115 行，</text>
+<text x="988.5" y="448.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >按工具分支 35 处。</text>
+<text x="988.5" y="465.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" ></text>
+<text x="988.5" y="482.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >board.ts：一个类管四件事，</text>
+<text x="988.5" y="499.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >输入层用到它 27 个不同的成员。</text>
+<text x="50.0" y="722.0" font-size="15" fill="#2b2a27" text-anchor="start" font-weight="700" >程序一共 3504 行（16 个文件）</text>
+<text x="280.0" y="722.0" font-size="12.5" fill="#6b665c" text-anchor="start" font-weight="400" >另有 样式表 529 行、页面 220 行、离线壳 164 行、守卫测试 77 行；vendor 的 KaTeX、html2canvas、jsPDF 不算。</text>
+<text x="50.0" y="748.0" font-size="12.5" fill="#6b665c" text-anchor="start" font-weight="400" >参照（同一种数法，只数 src 里的 .ts）：WeebPaint 约 5.6 万行、MoonSinger 约 4.2 万行、CatsUp 约 13.9 万行。</text>
+<text x="50.0" y="768.0" font-size="12.5" fill="#6b665c" text-anchor="start" font-weight="400" >最大的单个文件：ScratchPad 851 行；WeebPaint 1731 行；CatsUp 4059 行；MoonSinger 5065 行。</text>
+</svg>
