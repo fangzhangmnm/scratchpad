@@ -1,89 +1,89 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 980" font-family="-apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1042" font-family="-apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
 <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#8a8478"/></marker></defs>
-<rect width="1200" height="980" fill="#faf8f3"/>
+<rect width="1200" height="1042" fill="#faf8f3"/>
 <text x="50.0" y="40.0" font-size="22" fill="#2b2a27" text-anchor="start" font-weight="700" >ScratchPad 大局图</text>
-<text x="250.0" y="40.0" font-size="13" fill="#6b665c" text-anchor="start" font-weight="400" >2026-12-10 · 引擎里面分了三层之后（白板工单第 1½ 件）· 方块的面积 = 行数</text>
+<text x="250.0" y="40.0" font-size="13" fill="#6b665c" text-anchor="start" font-weight="400" >2026-12-10 · 白板工单第 3 件之后（字节格式、多张）· 方块的面积 = 行数</text>
 <rect x="36.0" y="58.0" width="1128.0" height="170.0" rx="10" fill="#f1ede3" stroke="#d8d2c4" stroke-width="1"/>
 <text x="50.0" y="82.0" font-size="15" fill="#2b2a27" text-anchor="start" font-weight="700" >外壳 src/shell/</text>
-<text x="174.0" y="82.0" font-size="12.5" fill="#6b665c" text-anchor="start" font-weight="400" >1044 行 · ScratchPad 这个 app 自己：页面和菜单、本机存储、导出、主题、键盘、离线壳</text>
-<rect x="50.0" y="98.0" width="396.7" height="110.0" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
+<text x="174.0" y="82.0" font-size="12.5" fill="#6b665c" text-anchor="start" font-weight="400" >1012 行 · ScratchPad 这个 app 自己：页面和菜单、本机存储、导出、主题、键盘、离线壳</text>
+<rect x="50.0" y="98.0" width="407.5" height="110.0" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
 <text x="60.0" y="120.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >app.ts</text>
-<text x="436.7" y="120.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >404 行</text>
+<text x="447.5" y="120.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >415 行</text>
 <text x="60.0" y="141.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >启动 + 界面绑定 + 主题</text>
 <text x="60.0" y="157.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >把「变了」落本机库</text>
-<rect x="454.7" y="98.0" width="268.0" height="110.0" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
-<text x="464.7" y="120.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >export.ts</text>
-<text x="712.7" y="120.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >273 行</text>
-<text x="464.7" y="141.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >PNG / PDF</text>
-<text x="464.7" y="157.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >复制 / 分享</text>
-<rect x="730.7" y="98.0" width="125.7" height="110.0" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
-<text x="740.7" y="120.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >sw-update.ts</text>
-<text x="740.7" y="137.0" font-size="12" fill="#6b665c" text-anchor="start" font-weight="400" >128 行</text>
-<text x="740.7" y="156.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >离线壳更新</text>
-<rect x="864.4" y="98.0" width="113.9" height="110.0" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
-<text x="874.4" y="120.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >db.ts</text>
-<text x="874.4" y="137.0" font-size="12" fill="#6b665c" text-anchor="start" font-weight="400" >116 行</text>
-<text x="874.4" y="156.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >本机库</text>
-<rect x="986.3" y="98.0" width="51.1" height="110.0" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
-<text x="1011.8" y="153.0" font-size="11.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 1011.8 153.0)" dominant-baseline="middle">keyboard · 52</text>
-<rect x="1045.3" y="98.0" width="45.2" height="110.0" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
-<text x="1067.9" y="153.0" font-size="9.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 1067.9 153.0)" dominant-baseline="middle">platform-guards · 46</text>
-<rect x="1098.5" y="98.0" width="24.5" height="110.0" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
-<text x="1110.7" y="153.0" font-size="9.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 1110.7 153.0)" dominant-baseline="middle">katex-loader · 25</text>
+<rect x="465.5" y="98.0" width="268.0" height="110.0" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
+<text x="475.5" y="120.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >export.ts</text>
+<text x="723.5" y="120.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >273 行</text>
+<text x="475.5" y="141.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >PNG / PDF</text>
+<text x="475.5" y="157.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >复制 / 分享</text>
+<rect x="741.5" y="98.0" width="125.7" height="110.0" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
+<text x="751.5" y="120.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >sw-update.ts</text>
+<text x="751.5" y="137.0" font-size="12" fill="#6b665c" text-anchor="start" font-weight="400" >128 行</text>
+<text x="751.5" y="156.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >离线壳更新</text>
+<rect x="875.2" y="98.0" width="98.2" height="110.0" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
+<text x="885.2" y="120.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >db.ts</text>
+<text x="885.2" y="137.0" font-size="12" fill="#6b665c" text-anchor="start" font-weight="400" >100 行</text>
+<text x="885.2" y="156.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >本机库</text>
+<rect x="981.3" y="98.0" width="51.1" height="110.0" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
+<text x="1006.9" y="153.0" font-size="11.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 1006.9 153.0)" dominant-baseline="middle">keyboard · 52</text>
+<rect x="1040.4" y="98.0" width="18.7" height="110.0" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
+<text x="1049.7" y="153.0" font-size="9.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 1049.7 153.0)" dominant-baseline="middle">platform-guards · 19</text>
+<rect x="1067.1" y="98.0" width="24.5" height="110.0" rx="6" fill="#ffffff" stroke="#b8af9c" stroke-width="1"/>
+<text x="1079.3" y="153.0" font-size="9.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 1079.3 153.0)" dominant-baseline="middle">katex-loader · 25</text>
 <path d="M200 230 V246" stroke="#8a8478" stroke-width="1.5" marker-end="url(#a)"/>
 <path d="M430 230 V246" stroke="#8a8478" stroke-width="1.5" marker-end="url(#a)"/>
 <path d="M700 230 V246" stroke="#8a8478" stroke-width="1.5" marker-end="url(#a)"/>
 <path d="M950 230 V246" stroke="#8a8478" stroke-width="1.5" marker-end="url(#a)"/>
 <rect x="50.0" y="246.0" width="1100.0" height="58.0" rx="8" fill="#2b2a27" stroke="#2b2a27" stroke-width="1"/>
 <text x="66.0" y="270.0" font-size="15" fill="#faf8f3" text-anchor="start" font-weight="700" >Whiteboard（whiteboard.ts + index.ts）</text>
-<text x="1134.0" y="270.0" font-size="13" fill="#cfc9bb" text-anchor="end" font-weight="400" >301 行</text>
-<text x="66.0" y="291.0" font-size="12.5" fill="#cfc9bb" text-anchor="start" font-weight="400" >外壳进引擎只有这一个入口：给一个容器、读进笔画、听「变了」、undo、设工具和视图、交 KaTeX。引擎报事件不带文案。</text>
-<rect x="36.0" y="322.0" width="1128.0" height="596.0" rx="10" fill="#f4f6f8" stroke="#c3ccd4" stroke-width="1"/>
+<text x="1134.0" y="270.0" font-size="13" fill="#cfc9bb" text-anchor="end" font-weight="400" >377 行</text>
+<text x="66.0" y="291.0" font-size="12.5" fill="#cfc9bb" text-anchor="start" font-weight="400" >外壳进引擎只有这一个入口：给一个容器、读进 / 交出一包字节、听「变了」、翻张、undo、设工具和视图、交 KaTeX。引擎报事件不带文案。</text>
+<rect x="36.0" y="322.0" width="1128.0" height="658.0" rx="10" fill="#f4f6f8" stroke="#c3ccd4" stroke-width="1"/>
 <text x="50.0" y="346.0" font-size="15" fill="#2b2a27" text-anchor="start" font-weight="700" >引擎 src/engine/</text>
-<text x="180.0" y="346.0" font-size="12.5" fill="#6b665c" text-anchor="start" font-weight="400" >2680 行 · 不碰本机存储、不联网、不在整个页面上挂监听、不引用引擎外面的文件（守卫测试每次构建都查）</text>
+<text x="180.0" y="346.0" font-size="12.5" fill="#6b665c" text-anchor="start" font-weight="400" >3217 行 · 不碰本机存储、不联网、不在整个页面上挂监听、不引用引擎外面的文件（守卫测试每次构建都查）</text>
 <text x="50.0" y="366.0" font-size="12.5" fill="#b4531a" text-anchor="start" font-weight="600" >里面分三层，只许上面的知道下面的（守卫测试按目录查 import 的方向）。Whiteboard 是接线的地方：它知道三层，三层不知道它。</text>
 <rect x="46.0" y="380.0" width="1108.0" height="252.0" rx="8" fill="#f6efe6" stroke="#dccdb6" stroke-width="1"/>
 <text x="58.0" y="402.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="700" >输入 input/</text>
 <text x="196.0" y="402.0" font-size="12" fill="#6b665c" text-anchor="start" font-weight="400" >把指针变成对文档的修改。知道：视图（只读坐标换算）、文档（只经 edits 改）</text>
-<rect x="58.0" y="412.0" width="461.5" height="110.0" rx="6" fill="#ffffff" stroke="#c9b592" stroke-width="1"/>
+<rect x="58.0" y="412.0" width="523.3" height="110.0" rx="6" fill="#ffffff" stroke="#c9b592" stroke-width="1"/>
 <text x="68.0" y="434.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >pointers.ts</text>
-<text x="509.5" y="434.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >470 行</text>
+<text x="571.3" y="434.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >533 行</text>
 <text x="68.0" y="455.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >指针路由：这一下归哪个工具</text>
 <text x="68.0" y="471.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >手掌四层、两指平移缩放、双指 / 三指 tap、屏幕双击</text>
 <text x="68.0" y="488.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >（白板工单第 2 件的「笔正在写」落在这里）</text>
 <text x="68.0" y="513.0" font-size="11.5" fill="#8a8478" text-anchor="start" font-weight="400" >不知道任何一个工具里面的事</text>
-<rect x="527.5" y="412.0" width="139.4" height="110.0" rx="6" fill="#ffffff" stroke="#c9b592" stroke-width="1"/>
-<text x="537.5" y="434.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >text-editor.ts</text>
-<text x="537.5" y="451.0" font-size="12" fill="#6b665c" text-anchor="start" font-weight="400" >142 行</text>
-<text x="537.5" y="470.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >文字编辑框</text>
-<text x="537.5" y="486.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >打开、提交</text>
-<rect x="674.9" y="412.0" width="119.8" height="110.0" rx="6" fill="#ffffff" stroke="#c9b592" stroke-width="1"/>
-<text x="684.9" y="434.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >selection.ts</text>
-<text x="684.9" y="451.0" font-size="12" fill="#6b665c" text-anchor="start" font-weight="400" >122 行</text>
-<text x="684.9" y="470.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >选区</text>
-<text x="684.9" y="486.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >复制、删除</text>
-<text x="808.7" y="434.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="600" >每个工具同一个小接口：</text>
-<text x="808.7" y="452.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >落下 / 移动 / 抬起 / 被打断 / 悬停 / 画自己正在进行的东西</text>
-<text x="808.7" y="476.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >selection.ts = 选中了哪些、并集的框；笔画被拿掉时自己剔掉</text>
-<text x="808.7" y="494.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >加一种工具 = 加一个文件，在 Whiteboard 里登记一行</text>
+<rect x="589.3" y="412.0" width="142.4" height="110.0" rx="6" fill="#ffffff" stroke="#c9b592" stroke-width="1"/>
+<text x="599.3" y="434.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >text-editor.ts</text>
+<text x="599.3" y="451.0" font-size="12" fill="#6b665c" text-anchor="start" font-weight="400" >145 行</text>
+<text x="599.3" y="470.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >文字编辑框</text>
+<text x="599.3" y="486.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >打开、提交</text>
+<rect x="739.7" y="412.0" width="120.8" height="110.0" rx="6" fill="#ffffff" stroke="#c9b592" stroke-width="1"/>
+<text x="749.7" y="434.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >selection.ts</text>
+<text x="749.7" y="451.0" font-size="12" fill="#6b665c" text-anchor="start" font-weight="400" >123 行</text>
+<text x="749.7" y="470.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >选区</text>
+<text x="749.7" y="486.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >复制、删除</text>
+<text x="874.4" y="434.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="600" >每个工具同一个小接口：</text>
+<text x="874.4" y="452.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >落下 / 移动 / 抬起 / 被打断 / 悬停 / 画自己正在进行的东西</text>
+<text x="874.4" y="476.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >selection.ts = 选中了哪些、并集的框；笔画被拿掉时自己剔掉</text>
+<text x="874.4" y="494.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >加一种工具 = 加一个文件，在 Whiteboard 里登记一行</text>
 <text x="58.0" y="546.0" font-size="13" fill="#2b2a27" text-anchor="start" font-weight="700" >tools/</text>
-<rect x="110.0" y="534.0" width="169.4" height="88.0" rx="6" fill="#ffffff" stroke="#c9b592" stroke-width="1"/>
+<rect x="110.0" y="534.0" width="170.6" height="88.0" rx="6" fill="#ffffff" stroke="#c9b592" stroke-width="1"/>
 <text x="120.0" y="556.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >pen.ts</text>
-<text x="269.4" y="556.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >138 行</text>
+<text x="270.6" y="556.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >139 行</text>
 <text x="120.0" y="577.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >笔：采样、平滑</text>
 <text x="120.0" y="593.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >压感、正在写的一笔</text>
-<rect x="287.4" y="534.0" width="151.0" height="88.0" rx="6" fill="#ffffff" stroke="#c9b592" stroke-width="1"/>
-<text x="297.4" y="556.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >lasso.ts</text>
-<text x="428.3" y="556.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >123 行</text>
-<text x="297.4" y="577.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >套索：圈、</text>
-<text x="297.4" y="593.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >拖动选区</text>
-<rect x="446.3" y="534.0" width="180.4" height="88.0" rx="6" fill="#ffffff" stroke="#c9b592" stroke-width="1"/>
-<text x="456.3" y="556.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >text.ts</text>
-<text x="616.7" y="556.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >147 行</text>
-<text x="456.3" y="577.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >文字：拖框新建</text>
-<text x="456.3" y="593.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >点文字块编辑、拖动</text>
-<rect x="634.7" y="534.0" width="62.6" height="88.0" rx="6" fill="#ffffff" stroke="#c9b592" stroke-width="1"/>
-<text x="666.0" y="578.0" font-size="11.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 666.0 578.0)" dominant-baseline="middle">eraser · 51</text>
+<rect x="288.6" y="534.0" width="151.0" height="88.0" rx="6" fill="#ffffff" stroke="#c9b592" stroke-width="1"/>
+<text x="298.6" y="556.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >lasso.ts</text>
+<text x="429.5" y="556.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >123 行</text>
+<text x="298.6" y="577.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >套索：圈、</text>
+<text x="298.6" y="593.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >拖动选区</text>
+<rect x="447.5" y="534.0" width="180.4" height="88.0" rx="6" fill="#ffffff" stroke="#c9b592" stroke-width="1"/>
+<text x="457.5" y="556.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >text.ts</text>
+<text x="618.0" y="556.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >147 行</text>
+<text x="457.5" y="577.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >文字：拖框新建</text>
+<text x="457.5" y="593.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >点文字块编辑、拖动</text>
+<rect x="636.0" y="534.0" width="61.4" height="88.0" rx="6" fill="#ffffff" stroke="#c9b592" stroke-width="1"/>
+<text x="666.6" y="578.0" font-size="11.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 666.6 578.0)" dominant-baseline="middle">eraser · 50</text>
 <rect x="705.3" y="534.0" width="63.8" height="88.0" rx="6" fill="#ffffff" stroke="#c9b592" stroke-width="1"/>
 <text x="737.2" y="578.0" font-size="11.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 737.2 578.0)" dominant-baseline="middle">pan · 52</text>
 <rect x="777.1" y="534.0" width="63.8" height="88.0" rx="6" fill="#ffffff" stroke="#c9b592" stroke-width="1"/>
@@ -113,28 +113,34 @@
 <text x="862.3" y="706.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >viewport.ts = 平移 / 缩放的数和</text>
 <text x="862.3" y="723.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >坐标换算，纯计算，不知道画布</text>
 <path d="M600 778 V792" stroke="#8a8478" stroke-width="1.5" marker-end="url(#a)"/>
-<rect x="46.0" y="796.0" width="1108.0" height="110.0" rx="8" fill="#e7ecf4" stroke="#b9c4d8" stroke-width="1"/>
+<rect x="46.0" y="796.0" width="1108.0" height="172.0" rx="8" fill="#e7ecf4" stroke="#b9c4d8" stroke-width="1"/>
 <text x="58.0" y="818.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="700" >文档 document/</text>
 <text x="238.0" y="818.0" font-size="12" fill="#6b665c" text-anchor="start" font-weight="400" >纸上的东西。谁也不知道：没有 DOM、没有指针、没有画布</text>
-<rect x="58.0" y="826.0" width="325.5" height="72.0" rx="6" fill="#ffffff" stroke="#93a3c0" stroke-width="1"/>
+<rect x="58.0" y="826.0" width="261.7" height="104.0" rx="6" fill="#ffffff" stroke="#93a3c0" stroke-width="1"/>
 <text x="68.0" y="848.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >stroke-store.ts</text>
-<text x="373.5" y="848.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >217 行</text>
-<text x="68.0" y="869.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >笔画仓：发 id、命中、套索；变了对听的人说一声</text>
-<text x="68.0" y="885.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >（第 3 件：多张、GUID、字节格式）</text>
-<rect x="391.5" y="826.0" width="193.5" height="72.0" rx="6" fill="#ffffff" stroke="#93a3c0" stroke-width="1"/>
-<text x="401.5" y="848.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >types.ts</text>
-<text x="575.0" y="848.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >129 行</text>
-<text x="401.5" y="869.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >三层共用的类型</text>
-<text x="401.5" y="885.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >（文件在引擎根上）</text>
-<rect x="593.0" y="826.0" width="163.5" height="72.0" rx="6" fill="#ffffff" stroke="#93a3c0" stroke-width="1"/>
-<text x="603.0" y="848.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >edits.ts</text>
-<text x="746.5" y="848.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >109 行</text>
-<text x="603.0" y="869.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >改文档的</text>
-<text x="603.0" y="885.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >唯一一道门</text>
-<rect x="764.5" y="826.0" width="46.5" height="72.0" rx="6" fill="#ffffff" stroke="#93a3c0" stroke-width="1"/>
-<text x="787.8" y="862.0" font-size="11.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 787.8 862.0)" dominant-baseline="middle">history · 31</text>
-<text x="825.0" y="848.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >改文档只有 edits 一道门，每一种修改都记 undo</text>
-<text x="825.0" y="865.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >undo 的条目四种：加了、拿掉了、挪了、改了内容</text>
-<text x="50.0" y="950.0" font-size="15" fill="#2b2a27" text-anchor="start" font-weight="700" >程序一共 3724 行（26 个文件）</text>
-<text x="300.0" y="950.0" font-size="12.5" fill="#6b665c" text-anchor="start" font-weight="400" >另有样式表 510 行、页面 220 行、离线壳 164 行、守卫测试 111 行；vendor 不算。</text>
+<text x="309.7" y="848.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >252 行</text>
+<text x="68.0" y="869.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >笔画仓：一副 = 几张，翻开一张</text>
+<text x="68.0" y="885.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >命中、套索；变了对听的人说一声</text>
+<rect x="327.7" y="826.0" width="134.0" height="104.0" rx="6" fill="#ffffff" stroke="#93a3c0" stroke-width="1"/>
+<text x="337.7" y="848.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >types.ts</text>
+<text x="337.7" y="865.0" font-size="12" fill="#6b665c" text-anchor="start" font-weight="400" >129 行</text>
+<text x="337.7" y="884.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >三层共用的类型</text>
+<text x="337.7" y="900.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >（文件在引擎根上）</text>
+<rect x="469.7" y="826.0" width="158.9" height="104.0" rx="6" fill="#ffffff" stroke="#93a3c0" stroke-width="1"/>
+<text x="479.7" y="848.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >edits.ts</text>
+<text x="618.5" y="848.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >153 行</text>
+<text x="479.7" y="869.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >改文档的</text>
+<text x="479.7" y="885.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >唯一一道门</text>
+<rect x="636.5" y="826.0" width="294.9" height="104.0" rx="6" fill="#ffffff" stroke="#93a3c0" stroke-width="1"/>
+<text x="646.5" y="848.0" font-size="14" fill="#2b2a27" text-anchor="start" font-weight="600" >format.ts</text>
+<text x="921.5" y="848.0" font-size="13" fill="#6b665c" text-anchor="end" font-weight="400" >284 行</text>
+<text x="646.5" y="869.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >一副白板的字节格式</text>
+<text x="646.5" y="885.5" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >几张 ↔ 一包字节</text>
+<rect x="939.5" y="826.0" width="32.2" height="104.0" rx="6" fill="#ffffff" stroke="#93a3c0" stroke-width="1"/>
+<text x="955.6" y="878.0" font-size="11.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 955.6 878.0)" dominant-baseline="middle">history · 31</text>
+<rect x="979.7" y="826.0" width="32.2" height="104.0" rx="6" fill="#ffffff" stroke="#93a3c0" stroke-width="1"/>
+<text x="995.8" y="878.0" font-size="11.5" fill="#2b2a27" text-anchor="middle" font-weight="600" transform="rotate(-90 995.8 878.0)" dominant-baseline="middle">guid · 31</text>
+<text x="58.0" y="952.0" font-size="12" fill="#4a463f" text-anchor="start" font-weight="400" >改文档只有 edits 一道门，每一种修改都记 undo；undo 的条目记着是哪一张；「变了」是一个信号，宿主自己来要字节</text>
+<text x="50.0" y="1012.0" font-size="15" fill="#2b2a27" text-anchor="start" font-weight="700" >程序一共 4229 行（28 个文件）</text>
+<text x="300.0" y="1012.0" font-size="12.5" fill="#6b665c" text-anchor="start" font-weight="400" >另有样式表 510 行、页面 220 行、离线壳 164 行、测试 225 行；vendor 不算。</text>
 </svg>

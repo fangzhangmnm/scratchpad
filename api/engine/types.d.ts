@@ -23,7 +23,7 @@ export interface WorldBox {
     y1: number;
 }
 export interface InkStroke {
-    id?: number;
+    id: string;
     type?: undefined;
     color: string;
     width: number;
@@ -31,7 +31,7 @@ export interface InkStroke {
     bbox: BBox;
 }
 export interface TextStroke {
-    id?: number;
+    id: string;
     type: "text";
     x: number;
     y: number;
@@ -43,20 +43,33 @@ export interface TextStroke {
 export type Stroke = InkStroke | TextStroke;
 export type UndoEntry = {
     type: "add";
+    page: string;
     strokes: Stroke[];
 } | {
     type: "erase";
+    page: string;
     strokes: Stroke[];
 } | {
     type: "move";
+    page: string;
     strokes: Stroke[];
     dx: number;
     dy: number;
 } | {
     type: "edit";
+    page: string;
     stroke: TextStroke;
     before: TextContent;
     after: TextContent;
+} | {
+    type: "page-add";
+    page: string;
+    index: number;
+} | {
+    type: "page-remove";
+    page: string;
+    index: number;
+    strokes: Stroke[];
 };
 export interface TextContent {
     source: string;
@@ -74,10 +87,9 @@ export interface KatexLike {
         throwOnError?: boolean;
     }): string;
 }
-export interface DocChange {
-    added: Stroke[];
-    removed: Stroke[];
-    updated: Stroke[];
+export interface LoadReport {
+    formatVersion: [number, number, number] | null;
+    skipped: number;
 }
 export interface ToolState {
     tool: ToolName;

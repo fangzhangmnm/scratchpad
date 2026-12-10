@@ -119,7 +119,7 @@ export class TextTool implements Tool {
     ctx.strokeStyle = accent;
     // 鼠标悬停着的、正在拖的文字块：外面一圈虚线
     const outlined = new Set<TextStroke>();
-    if (this.hovered && this.c.doc.findById(this.hovered.id!) === this.hovered) outlined.add(this.hovered);
+    if (this.hovered && this.c.doc.findById(this.hovered.id) === this.hovered) outlined.add(this.hovered);
     for (const a of this.active.values()) if (a.mode === "drag") outlined.add(a.stroke);
     for (const s of outlined) {
       const a = view.toView(s.bbox[0], s.bbox[1]);

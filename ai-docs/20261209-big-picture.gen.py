@@ -67,7 +67,7 @@ def shell_band(s, y):
     s.row(items, y + 40, 110, "#b8af9c")
     for xx in (200, 430, 700, 950): s.arrow(xx, y + 172, y + 188)
     return tot
-DOOR_LINE = "外壳进引擎只有这一个入口：给一个容器、读进笔画、听「变了」、undo、设工具和视图、交 KaTeX。引擎报事件不带文案。"
+DOOR_LINE = "外壳进引擎只有这一个入口：给一个容器、读进 / 交出一包字节、听「变了」、翻张、undo、设工具和视图、交 KaTeX。引擎报事件不带文案。"
 GUARD = "不碰本机存储、不联网、不在整个页面上挂监听、不引用引擎外面的文件（守卫测试每次构建都查）"
 
 # ---------- 大局图 ----------
@@ -77,15 +77,15 @@ def picture():
     IN = ["input/pointers.ts", "input/text-editor.ts", "input/selection.ts"]
     TOOLS = ["pen", "lasso", "text", "eraser", "pan", "tool"]
     VIEW = ["renderer", "text-layer", "draw-stroke", "viewport"]
-    DOC = ["document/stroke-store.ts", "types.ts", "document/edits.ts", "document/history.ts"]
+    DOC = ["document/stroke-store.ts", "types.ts", "document/edits.ts", "document/format.ts", "document/history.ts", "document/guid.ts"]
     n_door = e("whiteboard.ts") + e("index.ts")
     n_eng = n_door + sum(e(f) for f in IN + DOC) + sum(e(f"input/tools/{t}.ts") for t in TOOLS) + sum(e(f"view/{v}.ts") for v in VIEW)
     s.text(X0, 40, "ScratchPad 大局图", 22, weight="700")
-    s.text(X0 + 200, 40, f"{TODAY} · 引擎里面分了三层之后（白板工单第 1½ 件）· 方块的面积 = 行数", 13, MUTED)
+    s.text(X0 + 200, 40, f"{TODAY} · 白板工单第 3 件之后（字节格式、多张）· 方块的面积 = 行数", 13, MUTED)
     n_shell = shell_band(s, 58)
     s.door(246, n_door, DOOR_LINE)
     # 引擎的外框
-    s.rect(X0 - 14, 322, W + 28, 596, "#f4f6f8", "#c3ccd4", rx=10)
+    s.rect(X0 - 14, 322, W + 28, 658, "#f4f6f8", "#c3ccd4", rx=10)
     s.text(X0, 346, "引擎 src/engine/", 15, weight="700")
     s.text(X0 + 130, 346, f"{n_eng} 行 · {GUARD}", 12.5, MUTED)
     s.text(X0, 366, "里面分三层，只许上面的知道下面的（守卫测试按目录查 import 的方向）。Whiteboard 是接线的地方：它知道三层，三层不知道它。", 12.5, MARK, weight="600")
@@ -121,18 +121,19 @@ def picture():
     s.text(x + 6, 723, "坐标换算，纯计算，不知道画布", 12, "#4a463f")
     s.arrow(600, 778, 792)
     # 文档
-    layer(796, 110, "#e7ecf4", "#b9c4d8", "文档 document/", "纸上的东西。谁也不知道：没有 DOM、没有指针、没有画布")
-    x = s.row([("stroke-store.ts", e("document/stroke-store.ts"), "笔画仓：发 id、命中、套索；变了对听的人说一声\n（第 3 件：多张、GUID、字节格式）", "", False),
+    layer(796, 172, "#e7ecf4", "#b9c4d8", "文档 document/", "纸上的东西。谁也不知道：没有 DOM、没有指针、没有画布")
+    x = s.row([("stroke-store.ts", e("document/stroke-store.ts"), "笔画仓：一副 = 几张，翻开一张\n命中、套索；变了对听的人说一声", "", False),
                ("types.ts", e("types.ts"), "三层共用的类型\n（文件在引擎根上）", "", False),
                ("edits.ts", e("document/edits.ts"), "改文档的\n唯一一道门", "", False),
-               ("history.ts", e("document/history.ts"), "", "", False)], 826, 72, "#93a3c0", X0 + 8)
-    s.text(x + 6, 848, "改文档只有 edits 一道门，每一种修改都记 undo", 12, "#4a463f")
-    s.text(x + 6, 865, "undo 的条目四种：加了、拿掉了、挪了、改了内容", 12, "#4a463f")
+               ("format.ts", e("document/format.ts"), "一副白板的字节格式\n几张 ↔ 一包字节", "", False),
+               ("history.ts", e("document/history.ts"), "", "", False),
+               ("guid.ts", e("document/guid.ts"), "", "", False)], 826, 104, "#93a3c0", X0 + 8)
+    s.text(X0 + 8, 952, "改文档只有 edits 一道门，每一种修改都记 undo；undo 的条目记着是哪一张；「变了」是一个信号，宿主自己来要字节", 12, "#4a463f")
     # 底部
     n_files = 7 + 2 + len(IN) + len(TOOLS) + len(VIEW) + len(DOC)
-    s.text(X0, 950, f"程序一共 {n_shell + n_eng} 行（{n_files} 个文件）", 15, weight="700")
-    s.text(X0 + 250, 950, f"另有样式表 {L('src/styles.css') + L('src/engine/whiteboard.css')} 行、页面 {L('index.html')} 行、离线壳 {L('service-worker.js')} 行、守卫测试 {L('test/engine-guard.test.mjs')} 行；vendor 不算。", 12.5, MUTED)
-    s.save("20261209-big-picture.svg", 980)
+    s.text(X0, 1012, f"程序一共 {n_shell + n_eng} 行（{n_files} 个文件）", 15, weight="700")
+    s.text(X0 + 250, 1012, f"另有样式表 {L('src/styles.css') + L('src/engine/whiteboard.css')} 行、页面 {L('index.html')} 行、离线壳 {L('service-worker.js')} 行、测试 {L('test/engine-guard.test.mjs') + L('test/deck-format.test.mjs')} 行；vendor 不算。", 12.5, MUTED)
+    s.save("20261209-big-picture.svg", 1042)
 
 
 picture()

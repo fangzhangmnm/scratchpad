@@ -5,7 +5,7 @@ import type { PointerSample, Tool, ToolContext } from "./tool.js";
 
 const ERASER_RADIUS_SCREEN = 14; // 屏幕 px
 
-interface Session { ids: Set<number>; strokes: Stroke[] }
+interface Session { ids: Set<string>; strokes: Stroke[] }
 
 export class EraserTool implements Tool {
   private sessions = new Map<number, Session>();   // pointerId → 这一下擦掉的
@@ -31,9 +31,8 @@ export class EraserTool implements Tool {
     const r = ERASER_RADIUS_SCREEN / this.c.view.scale;
     const hits = this.c.doc.hitTest(w.x, w.y, r);
     if (!hits.length) return;
-    const newIds: number[] = [];
+    const newIds: string[] = [];
     for (const s of hits) {
-      if (s.id == null) continue;
       if (sess.ids.has(s.id)) continue;
       sess.ids.add(s.id);
       sess.strokes.push(s);

@@ -68,9 +68,9 @@ export function renderHtml(source: string, katex: KatexLike | null): string {
 
 export class TextLayer {
   katex: KatexLike | null = null;
-  private elById = new Map<number, HTMLElement>();   // stroke.id → DOM 元素
+  private elById = new Map<string, HTMLElement>();   // stroke.id → DOM 元素
   private ink = "#1b1b1b";
-  private hiddenId: number | null = null;            // 正开着编辑框的那一块：原地的渲染结果先藏着
+  private hiddenId: string | null = null;            // 正开着编辑框的那一块：原地的渲染结果先藏着
   private unsubscribe: () => void;
 
   constructor(
@@ -142,14 +142,14 @@ export class TextLayer {
   }
 
   private place(s: TextStroke): void {
-    const el = this.elById.get(s.id!);
+    const el = this.elById.get(s.id);
     if (el) el.style.transform = `translate(${s.x}px, ${s.y}px)`;
   }
 
   private removeEl(s: Stroke): void {
-    const el = this.elById.get(s.id!);
+    const el = this.elById.get(s.id);
     if (el) el.remove();
-    this.elById.delete(s.id!);
+    this.elById.delete(s.id);
   }
 
   private renderStroke(s: TextStroke): void {
@@ -163,7 +163,7 @@ export class TextLayer {
     } else {
       el.style.whiteSpace = "pre";       // 单笔 override CSS 默认的 pre-wrap
     }
-    el.dataset.strokeId = String(s.id ?? "");
+    el.dataset.strokeId = s.id;
     try {
       el.innerHTML = renderHtml(s.source, this.katex);
     } catch (e) {
@@ -171,7 +171,7 @@ export class TextLayer {
     }
     if (s.id === this.hiddenId) el.style.visibility = "hidden";
     this.overlayInner.appendChild(el);
-    this.elById.set(s.id!, el);
+    this.elById.set(s.id, el);
     // bbox: offsetWidth/Height 不受 transform 影响，等于 1:1 scale 下的 CSS px
     s.bbox = [s.x, s.y, s.x + el.offsetWidth, s.y + el.offsetHeight];
   }

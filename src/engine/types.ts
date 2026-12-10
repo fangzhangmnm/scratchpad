@@ -41,20 +41,20 @@ export interface WorldBox {
 }
 
 // ---- Stroke（多态）----
-// 手写笔画：无 type 字段（老数据兼容）。文字块：type === "text"。
-// 两者共享 id / color / width / bbox，靠 type 判别。
+// 纸上的一个条目。手写笔画：没有 type 字段。文字块：type === "text"。
+// id = GUID，条目造出来的时候就铸好（document/guid.ts 的 newGuid），之后不变。
 
 export interface InkStroke {
-  id?: number;
+  id: string;
   type?: undefined;
-  color: string;         // 具体色值，或 "ink" sentinel（渲染时解析成当前主题墨色）
+  color: string;         // 具体色值，或 "ink"（渲染时解析成当前主题墨色）
   width: number;
-  points: PointArray;    // live 时是 number[]，commit 后是 Float32Array
+  points: PointArray;    // 正在写的时候是 number[]，落到纸上之后是 Float32Array
   bbox: BBox;
 }
 
 export interface TextStroke {
-  id?: number;
+  id: string;
   type: "text";
   x: number;             // 世界坐标左上角
   y: number;
@@ -67,13 +67,15 @@ export interface TextStroke {
 export type Stroke = InkStroke | TextStroke;
 
 // ---- 撤销栈条目 ----
-// History 拥有栈；条目只由 Edits（edits.ts）构造和施行。
-// 四种：加了、拿掉了、挪了、（文字块）改了内容。
+// History 拥有栈；条目只由 Edits（edits.ts）构造和施行。page = 这件事发生在哪一张（张的 GUID）。
+// 条目上的四种：加了、拿掉了、挪了、（文字块）改了内容。张上的两种：加了一张、删了一张。
 export type UndoEntry =
-  | { type: "add"; strokes: Stroke[] }
-  | { type: "erase"; strokes: Stroke[] }
-  | { type: "move"; strokes: Stroke[]; dx: number; dy: number }
-  | { type: "edit"; stroke: TextStroke; before: TextContent; after: TextContent };
+  | { type: "add"; page: string; strokes: Stroke[] }
+  | { type: "erase"; page: string; strokes: Stroke[] }
+  | { type: "move"; page: string; strokes: Stroke[]; dx: number; dy: number }
+  | { type: "edit"; page: string; stroke: TextStroke; before: TextContent; after: TextContent }
+  | { type: "page-add"; page: string; index: number }
+  | { type: "page-remove"; page: string; index: number; strokes: Stroke[] };
 
 // 文字块里人写的那一部分：源文本和定宽（世界 px；0 = 自然撑开）。
 export interface TextContent {
@@ -97,14 +99,12 @@ export interface KatexLike {
   renderToString(tex: string, options?: { displayMode?: boolean; throwOnError?: boolean }): string;
 }
 
-// 纸上的东西变了。宿主拿去存；引擎不知道存到哪。
-//   added   = 新落到纸上的（含 undo 擦除后插回来的）
-//   removed = 从纸上拿掉的
-//   updated = 还在纸上、内容或位置变了的
-export interface DocChange {
-  added: Stroke[];
-  removed: Stroke[];
-  updated: Stroke[];
+// load() 的回执。读不了的不在这里——那种直接抛 WhiteboardFormatError。
+export interface LoadReport {
+  // 这包字节是哪一版格式写的。null = 不是从字节读的（load(null) 开一副空白的）。
+  formatVersion: [number, number, number] | null;
+  // 这个引擎不认识、所以没读进来的记录和条目有几个（比这个引擎新的版本写的）。存的时候不会写回去。
+  skipped: number;
 }
 
 // 工具设置：宿主经 Whiteboard 的 setter 改，输入层只读。

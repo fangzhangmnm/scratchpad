@@ -1,9 +1,10 @@
 import { GRID_MODES } from "./view/renderer.js";
-import type { DocChange, GridMode, KatexLike, Stroke, ThemeColors, ToolName, ViewTransform, WhiteboardNotice, WorldBox } from "./types.js";
+import type { GridMode, KatexLike, LoadReport, Stroke, ThemeColors, ToolName, ViewTransform, WhiteboardNotice, WorldBox } from "./types.js";
 export interface WhiteboardOptions {
     katex?: KatexLike | null;
     textPlaceholder?: string;
-    onChange?: (change: DocChange) => void;
+    onChange?: () => void;
+    onPageChange?: () => void;
     onViewChange?: () => void;
     onToolChange?: (tool: ToolName) => void;
     onSelectionChange?: () => void;
@@ -25,14 +26,24 @@ export declare class Whiteboard {
     private state;
     private opts;
     private loading;
+    private encoded;
+    private pageViews;
     private disposed;
     private accent;
     constructor(container: HTMLElement, opts?: WhiteboardOptions);
     dispose(): void;
     private accentColor;
-    load(strokes: Stroke[]): void;
+    load(bytes: Uint8Array | null): LoadReport;
+    save(): Uint8Array;
+    get byteSize(): number;
     get strokes(): readonly Stroke[];
     boundingBox(): WorldBox | null;
+    get pageIds(): readonly string[];
+    get currentPageId(): string;
+    openPage(id: string): void;
+    addPage(): string;
+    removePage(id?: string): boolean;
+    clearPage(): void;
     undo(): void;
     redo(): void;
     canUndo(): boolean;

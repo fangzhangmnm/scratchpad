@@ -21,5 +21,5 @@ export declare class TextEditor {
     dismissIfEmpty(): void;
     close(): void;
     private handleKey;
-    private commit;
+    commit(): void;
 }

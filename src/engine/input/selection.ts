@@ -8,6 +8,7 @@ import type { Stroke, WhiteboardNotice, WorldBox } from "../types.js";
 import type { StrokeReader } from "../document/stroke-store.js";
 import type { Edits } from "../document/edits.js";
 import type { ViewportReader } from "../view/viewport.js";
+import { newGuid } from "../document/guid.js";
 
 // 套索 / 选区高亮色 (主题无关，够醒目即可)
 export const SELECTION_COLOR = "#3a86ff";
@@ -89,7 +90,7 @@ export function deleteSelected(selection: Selection, edits: Edits, notify: (n: W
   notify({ kind: "deleted", count: strokes.length });
 }
 
-// 复制选区：克隆选中的 (剥 id) → 偏移一点 → 进笔画仓发新 id → 选中副本。
+// 复制选区：克隆选中的（各铸一个新 id）→ 偏移一点 → 放到纸上 → 选中副本。
 // 偏移让副本一眼看出是复制、且能立刻拖走。记成「加了」：undo 删副本、redo 重插。
 export function duplicateSelected(
   selection: Selection, edits: Edits, view: ViewportReader, notify: (n: WhiteboardNotice) => void,
@@ -103,13 +104,13 @@ export function duplicateSelected(
   notify({ kind: "duplicated", count: clones.length });
 }
 
-// 深克隆一条 stroke 并整体偏移 (dx,dy 世界坐标)。返回不带 id 的新对象 (进笔画仓时发号)。
+// 深克隆一条 stroke 并整体偏移 (dx,dy 世界坐标)。副本铸一个新的 id。
 // 手写：拷 points (Float32Array，stride 3 = x,y,pressure)，只挪 x/y；文字：拷字段 + 挪 x/y。
 function cloneStrokeOffset(s: Stroke, dx: number, dy: number): Stroke {
   const bb: [number, number, number, number] =
     [s.bbox[0] + dx, s.bbox[1] + dy, s.bbox[2] + dx, s.bbox[3] + dy];
   if (s.type === "text") {
-    return { type: "text", x: s.x + dx, y: s.y + dy, source: s.source, color: s.color, width: s.width, bbox: bb };
+    return { id: newGuid(), type: "text", x: s.x + dx, y: s.y + dy, source: s.source, color: s.color, width: s.width, bbox: bb };
   }
   const src = s.points;
   const pts = new Float32Array(src.length);
@@ -118,5 +119,5 @@ function cloneStrokeOffset(s: Stroke, dx: number, dy: number): Stroke {
     pts[i + 1] = src[i + 1] + dy;
     pts[i + 2] = src[i + 2];
   }
-  return { color: s.color, width: s.width, points: pts, bbox: bb };
+  return { id: newGuid(), color: s.color, width: s.width, points: pts, bbox: bb };
 }

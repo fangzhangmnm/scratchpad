@@ -6,6 +6,7 @@
 import type { TextPlaceRect, TextStroke, ToolState, WhiteboardNotice } from "../types.js";
 import type { Edits } from "../document/edits.js";
 import type { ViewportReader } from "../view/viewport.js";
+import { newGuid } from "../document/guid.js";
 
 export interface TextEditorDeps {
   editor: HTMLTextAreaElement;
@@ -96,7 +97,8 @@ export class TextEditor {
     // Shift+Enter / Ctrl+Enter / Alt+Enter → 换行 (textarea 默认行为)
   }
 
-  private commit(): void {
+  // 提交（回车、失焦、翻张之前）。没开着就什么都不做。
+  commit(): void {
     if (!this.editing) return;
     const session = this.editing;
     const { editor, view, edits, settings } = this.d;
@@ -116,6 +118,7 @@ export class TextEditor {
       if (!trimmed) return;
       const w = view.toWorld(session.sx, session.sy);
       const stroke: TextStroke = {
+        id: newGuid(),
         type: "text",
         x: w.x, y: w.y,
         source: newSource,

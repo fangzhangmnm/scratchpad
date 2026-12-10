@@ -3,6 +3,7 @@
 //
 // 这里的每个常数都是调过手感的，改之前先看 docs/20260524-pointer-and-pen-input.md。
 
+import { newGuid } from "../../document/guid.js";
 import type { InkStroke, ThemeColors } from "../../types.js";
 import type { ViewportReader } from "../../view/viewport.js";
 import { drawStroke } from "../../view/draw-stroke.js";
@@ -42,7 +43,7 @@ export class PenTool implements Tool {
   down(p: PointerSample): void {
     const { settings, view } = this.c;
     const l: Live = {
-      stroke: { color: settings.color, width: settings.width, points: [], bbox: [0, 0, 0, 0] },
+      stroke: { id: newGuid(), color: settings.color, width: settings.width, points: [], bbox: [0, 0, 0, 0] },
       smX: p.x, smY: p.y,
       lastP: null,
       smP: -1,

@@ -1,36 +1,57 @@
-// StrokeStore = 笔画文档的唯一属主。strokes 数组 + 全部几何查询 / 变更都在这里，
-// 外面拿不到裸的 strokes 数组（视图层、输入层只经方法访问；只读的一面 = StrokeReader）。
+// StrokeStore = 一副白板的唯一属主：几张，每张一串条目（笔画、文字块）。总有一张翻开着。
+// 几何查询和对条目的修改都只对翻开的那一张；外面拿不到裸的数组
+// （视图层、输入层只经方法访问；只读的一面 = StrokeReader）。
 //
 // 笔画存 *世界坐标*。bbox = [x0,y0,x1,y1]（世界坐标）。
+// 条目和张的身份都是 GUID，由造它的人铸好再交进来；这里不发号。
 //
 // 文档层谁也不知道：变了就对登记过的人说一声「哪一种变化、哪几条」，谁在听它不管。
+//
+// edited by Claude Fable 5.2 2026-12-10（白板工单第 3 件：多张；id 换成 GUID）
 
-import type { Stroke, InkStroke, TextStroke, WorldBox } from "../types.js";
+import type { Stroke, TextStroke, WorldBox } from "../types.js";
+
+// 一张：一块无限画布上的条目。
+interface Page {
+  id: string;
+  strokes: Stroke[];
+}
 
 // 笔画仓的只读面（视图层、工具拿这个）。
 export interface StrokeReader {
+  // 翻开的那一张上的条目
   readonly all: readonly Stroke[];
   readonly size: number;
   hitTest(wx: number, wy: number, r: number): Stroke[];
   inPolygon(poly: number[]): Stroke[];
   boundingBox(): WorldBox | null;
-  findById(id: number): Stroke | undefined;
+  findById(id: string): Stroke | undefined;
+  // 张
+  readonly pageIds: readonly string[];
+  readonly currentPageId: string;
   // 登记一个听变化的；返回的函数 = 不听了。
   subscribe(fn: (e: StoreEvent) => void): () => void;
 }
 
-// 笔画仓变了。replace = 整份换掉（strokes 是换上来的全部）。
+// 笔画仓变了。
+//   add / remove / move / edit = 翻开的那一张上的这几条
+//   replace = 眼前这一张整个换了（读进新的一副、翻到另一张）；strokes 是换上来的全部
+//   pages   = 张的清单变了（加了一张、删了一张）；眼前这一张没动，strokes 是空的
 export interface StoreEvent {
-  kind: "add" | "remove" | "move" | "edit" | "replace";
+  kind: "add" | "remove" | "move" | "edit" | "replace" | "pages";
   strokes: readonly Stroke[];
 }
 
 export class StrokeStore implements StrokeReader {
-  // 唯一属主：已 commit 的笔画。private —— 外部只能经方法访问（这是本次重构的核心）。
-  private strokes: Stroke[] = [];
-  // 条目的 id 由这里发（进 store 时还没有 id 的发一个）。引擎不靠宿主的存储发号。
-  private nextId = 1;
+  private pages: Page[];
+  private cur: Page;
   private listeners: Array<(e: StoreEvent) => void> = [];
+
+  // 新的笔画仓 = 一副空白的：一张，上面什么都没有。
+  constructor(firstPageId: string) {
+    this.cur = { id: firstPageId, strokes: [] };
+    this.pages = [this.cur];
+  }
 
   subscribe(fn: (e: StoreEvent) => void): () => void {
     this.listeners.push(fn);
@@ -40,32 +61,61 @@ export class StrokeStore implements StrokeReader {
     for (const fn of this.listeners.slice()) fn({ kind, strokes });
   }
 
-  // = 旧 Board.setStrokes：map ensureBbox 后整体替换。
-  replace(strokes: Stroke[]): void {
-    this.strokes = strokes.map((s) => ensureBbox(s));
-    let max = 0;
-    for (const s of this.strokes) if (s.id != null && s.id > max) max = s.id;
-    this.nextId = max + 1;
-    for (const s of this.strokes) if (s.id == null) s.id = this.nextId++;
-    this._emit("replace", this.strokes);
+  // ---- 张 ----
+
+  get pageIds(): readonly string[] { return this.pages.map((p) => p.id); }
+  get currentPageId(): string { return this.cur.id; }
+  // 整副（交出字节时用）。
+  get deck(): ReadonlyArray<{ readonly id: string; readonly strokes: readonly Stroke[] }> { return this.pages; }
+
+  // 整副换掉（读进一包字节 / 开一副空白的）。翻开第一张。至少一张。
+  replaceAll(pages: Array<{ id: string; strokes: Stroke[] }>): void {
+    if (!pages.length) throw new Error("a deck has at least one page");
+    this.pages = pages.map((p) => ({ id: p.id, strokes: p.strokes }));
+    this.cur = this.pages[0];
+    this._emit("replace", this.cur.strokes);
   }
 
-  // 追加一条（新 commit 的手写/文字，或 undo/redo 重插）。bbox 已在调用前就绪。
-  // 没有 id 的在这里发；带着 id 回来的（undo/redo 重插）原样用。
+  // 翻到某一张。
+  openPage(id: string): void {
+    if (id === this.cur.id) return;
+    const p = this.pages.find((x) => x.id === id);
+    if (!p) throw new Error(`no such page: ${id}`);
+    this.cur = p;
+    this._emit("replace", p.strokes);
+  }
+
+  // 在第 index 个位置插一张（新的空白张，或 undo 放回来的带着条目的一张）。不翻过去。
+  insertPage(index: number, id: string, strokes: Stroke[] = []): void {
+    if (this.pages.some((p) => p.id === id)) throw new Error(`page already exists: ${id}`);
+    this.pages.splice(Math.max(0, Math.min(this.pages.length, index)), 0, { id, strokes });
+    this._emit("pages", []);
+  }
+
+  // 拿走一张，交回它原来排第几、上面有什么。翻开着的那一张不能拿（先翻到别的张）。
+  takePage(id: string): { index: number; strokes: Stroke[] } {
+    const index = this.pages.findIndex((p) => p.id === id);
+    if (index < 0) throw new Error(`no such page: ${id}`);
+    if (this.pages[index] === this.cur) throw new Error("cannot take the open page");
+    const [p] = this.pages.splice(index, 1);
+    this._emit("pages", []);
+    return { index, strokes: p.strokes };
+  }
+
+  // ---- 翻开的那一张上的条目 ----
+
+  // 放一条到纸上（新落的手写 / 文字，或 undo / redo 放回来的）。id 和 bbox 在调用前就绪。
   add(s: Stroke): void {
-    if (s.id == null) s.id = this.nextId++;
-    else if (s.id >= this.nextId) this.nextId = s.id + 1;
-    this.strokes.push(s);
+    this.cur.strokes.push(s);
     this._emit("add", [s]);
   }
 
-  // = 旧 Board.removeStrokesByIds。
-  removeByIds(ids: number[]): void {
+  removeByIds(ids: string[]): void {
     if (!ids.length) return;
     const set = new Set(ids);
-    const removed = this.strokes.filter((s) => set.has(s.id!));
+    const removed = this.cur.strokes.filter((s) => set.has(s.id));
     if (!removed.length) return;
-    this.strokes = this.strokes.filter((s) => !set.has(s.id!));
+    this.cur.strokes = this.cur.strokes.filter((s) => !set.has(s.id));
     this._emit("remove", removed);
   }
 
@@ -92,7 +142,7 @@ export class StrokeStore implements StrokeReader {
   hitTest(wx: number, wy: number, r: number): Stroke[] {
     const r2 = r * r;
     const hits: Stroke[] = [];
-    for (const s of this.strokes) {
+    for (const s of this.cur.strokes) {
       // bbox 快筛 (text 块只用 bbox 命中，不做更精细测试)
       if (wx < s.bbox[0] - r || wx > s.bbox[2] + r ||
           wy < s.bbox[1] - r || wy > s.bbox[3] + r) continue;
@@ -134,7 +184,7 @@ export class StrokeStore implements StrokeReader {
       if (poly[i+1] > py1) py1 = poly[i+1];
     }
     const hits: Stroke[] = [];
-    for (const s of this.strokes) {
+    for (const s of this.cur.strokes) {
       // bbox 快筛：完全在套索 bbox 外的直接跳过
       if (s.bbox[2] < px0 || s.bbox[0] > px1 || s.bbox[3] < py0 || s.bbox[1] > py1) continue;
       if (s.type === "text") {
@@ -154,9 +204,9 @@ export class StrokeStore implements StrokeReader {
 
   // 整体 bbox (导出 "全部内容" 用)
   boundingBox(): WorldBox | null {
-    if (!this.strokes.length) return null;
+    if (!this.cur.strokes.length) return null;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const s of this.strokes) {
+    for (const s of this.cur.strokes) {
       if (s.bbox[0] < x0) x0 = s.bbox[0];
       if (s.bbox[1] < y0) y0 = s.bbox[1];
       if (s.bbox[2] > x1) x1 = s.bbox[2];
@@ -165,9 +215,9 @@ export class StrokeStore implements StrokeReader {
     return { x0, y0, x1, y1 };
   }
 
-  findById(id: number): Stroke | undefined { return this.strokes.find((s) => s.id === id); }
-  get all(): readonly Stroke[] { return this.strokes; }
-  get size(): number { return this.strokes.length; }
+  findById(id: string): Stroke | undefined { return this.cur.strokes.find((s) => s.id === id); }
+  get all(): readonly Stroke[] { return this.cur.strokes; }
+  get size(): number { return this.cur.strokes.length; }
 }
 
 // ---- 工具函数 ----
@@ -199,19 +249,4 @@ function pointInPolygon(px: number, py: number, poly: readonly number[]): boolea
     }
   }
   return inside;
-}
-
-function ensureBbox(s: Stroke): Stroke {
-  if (s.bbox && s.bbox.length === 4) return s;
-  const p = (s as InkStroke).points;
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (let i = 0; i < p.length; i += 3) {
-    const x = p[i], y = p[i+1];
-    if (x < x0) x0 = x;
-    if (y < y0) y0 = y;
-    if (x > x1) x1 = x;
-    if (y > y1) y1 = y;
-  }
-  s.bbox = [x0, y0, x1, y1];
-  return s;
 }

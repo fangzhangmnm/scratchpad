@@ -1,13 +1,13 @@
 // 全屏外壳的入口：启动序列 + 界面绑定。
 // 白板引擎（src/engine）只经它的导出面用；本机存储、导出、主题、键盘、离线壳都在外壳这边。
 
-import { Whiteboard } from "../engine/index.js";
-import type { DocChange, ToolName, WhiteboardNotice } from "../engine/index.js";
+import { Whiteboard, WhiteboardFormatError } from "../engine/index.js";
+import type { ToolName, WhiteboardNotice } from "../engine/index.js";
 import { installPlatformGuards } from "./platform-guards.js";
 import { installKeyboard } from "./keyboard.js";
 import { installUpdateFlow, forceUpdate } from "./sw-update.js";
 import { ensureKatex } from "./katex-loader.js";
-import { loadAllStrokes, clearAll, putStroke, deleteStrokes, setMeta, getMeta, debounce } from "./db.js";
+import { loadDeck, saveDeck, deleteDeck, setMeta, getMeta, debounce } from "./db.js";
 import {
   exportPngCurrentView, exportPngAll, exportPdfAll,
   copyPngCurrentView, sharePngAll, isShareSupported, EmptyBoardError,
@@ -59,17 +59,16 @@ function writePref(key: string, value: string): void {
 
 // ---- 引擎 ----
 
-// 纸上的东西变了 → 落本机库。失败如实说。
-function persist(c: DocChange): void {
-  const removedIds = c.removed.map((s) => s.id).filter((x): x is number => x != null);
-  Promise.all([
-    deleteStrokes(removedIds),
-    ...[...c.added, ...c.updated].map((s) => putStroke(s)),
-  ]).catch((err) => {
+// 白板变了 → 把整包字节落本机库（攒 250 毫秒；切后台时不等）。失败如实说。
+// ScratchPad 只用一张。
+const persist = debounce(() => {
+  saveDeck(wb.save()).catch((err) => {
     console.error("persist failed", err);
     setStatus("保存失败");
   });
-}
+}, 250);
+document.addEventListener("visibilitychange", () => { if (document.hidden) persist.flush(); });
+window.addEventListener("pagehide", () => persist.flush());
 
 // 视图（平移 / 缩放 / 网格）变了 → 记下来，下次打开回到这里
 const persistView = debounce(() => {
@@ -92,7 +91,7 @@ function noticeText(n: WhiteboardNotice): string {
 
 const wb = new Whiteboard(els.boardHost, {
   textPlaceholder: "文字 + LaTeX · Enter 提交",
-  onChange: persist,
+  onChange: () => persist(),
   onViewChange: () => { updateZoomLabel(); persistView(); },
   onToolChange: (t) => reflectTool(t),
   onSelectionChange: () => refreshSelBar(),
@@ -274,14 +273,15 @@ els.clearSheet.addEventListener("click", async (e) => {
   if (!a) return;
   closeSheet(els.clearSheet, els.clearBackdrop);
   if (a !== "confirm") return;
+  persist.cancel();                 // 还在等着落库的那一次不要了
   try {
-    await clearAll();
+    await deleteDeck();
   } catch (err) {
     console.error("clear failed", err);
     setStatus("清空失败");
     return;
   }
-  wb.load([]);                      // 纸、文字浮层、undo 一起清
+  wb.load(null);                    // 一副空白的：纸、文字浮层、undo 一起清
   setStatus("已烧掉");
 });
 
@@ -378,10 +378,20 @@ installUpdateFlow({
 (async function boot(): Promise<void> {
   setStatus("加载中…", true);
   try {
-    const strokes = await loadAllStrokes();
-    // 有文字块就先把 KaTeX 拿来（拿不到也照常打开，公式按源文本显示）
-    if (strokes.some((s) => s.type === "text")) await provideKatex();
-    wb.load(strokes);
+    const bytes = await loadDeck();
+    let opened = "";                  // 读的时候有要说的就放这里，留在状态栏上
+    try {
+      const report = wb.load(bytes);
+      if (report.skipped) opened = `有 ${report.skipped} 样这一版不认识的东西没读进来`;
+    } catch (err) {
+      if (!(err instanceof WhiteboardFormatError)) throw err;
+      console.error("stored deck unreadable", err);
+      opened = err.reason === "newer-major"
+        ? "上次的草稿是更新的版本写的，这一版读不了；从空白开始"
+        : "上次的草稿读不出来；从空白开始";
+    }
+    // 有文字块就把 KaTeX 拿来（拿不到也照常用，公式按源文本显示）
+    if (wb.strokes.some((s) => s.type === "text")) provideKatex();
     const v = await getMeta("viewport").catch(() => null);
     if (v && typeof v.tx === "number") {
       wb.setViewport(v.tx, v.ty, v.scale);
@@ -389,7 +399,8 @@ installUpdateFlow({
     }
     refreshGridLabel();
     updateZoomLabel();
-    setStatus(strokes.length ? `已加载 ${strokes.length} 笔` : "新草稿");
+    if (opened) setStatus(opened, true);
+    else setStatus(wb.strokes.length ? `已加载 ${wb.strokes.length} 笔` : "新草稿");
   } catch (err) {
     console.error("boot failed", err);
     setStatus("加载失败");

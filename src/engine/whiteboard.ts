@@ -6,8 +6,10 @@
 //
 // 宿主要做的：
 //   - 给容器定尺寸和位置；页面上链接 whiteboard.css。
-//   - 存：听 onChange（纸上的东西变了）、onViewChange（平移 / 缩放 / 网格变了），自己决定存哪。
-//   - 读：load(strokes)。
+//   - 存：听 onChange（一副白板变了，一个信号、不带内容），再叫 save() 拿整包字节，自己决定存哪。
+//     视图（平移 / 缩放 / 网格）、翻到哪一张不在字节里；想记就听 onViewChange / onPageChange 自己记。
+//   - 读：load(bytes)；load(null) = 开一副空白的。读不了会抛 WhiteboardFormatError。
+//   - 一副 = 几张，每张一块无限画布：pageIds / currentPageId / openPage / addPage / removePage。
 //   - 键盘快捷键、切后台时调 cancelAllPointers()、
 //     window / visualViewport 尺寸变化时调 resize()。
 //   - 想要公式就 setKatex(katex)，不想要就不交。
@@ -24,10 +26,13 @@
 //
 // created 2026-12-09 by Claude Fable 5.2 · edited by Claude Fable 5.2 2026-12-10（白板工单第 1½ 件：分三层 + dispose）
 // · edited by Claude Opus 5.5 2026-12-10（白板工单第 2 件：手势屏蔽收进自己的根元素 + 「笔正在写」）
+// · edited by Claude Fable 5.2 2026-12-10（白板工单第 3 件：字节格式、多张、「变了」收成一个信号）
 
 import { StrokeStore } from "./document/stroke-store.js";
 import { Edits } from "./document/edits.js";
 import { History } from "./document/history.js";
+import { decodeDeck, encodeDeck } from "./document/format.js";
+import { newGuid } from "./document/guid.js";
 import { Viewport } from "./view/viewport.js";
 import { Renderer, GRID_MODES } from "./view/renderer.js";
 import { TextLayer } from "./view/text-layer.js";
@@ -41,14 +46,17 @@ import { PanTool } from "./input/tools/pan.js";
 import { LassoTool } from "./input/tools/lasso.js";
 import { TextTool } from "./input/tools/text.js";
 import type {
-  DocChange, GridMode, KatexLike, Stroke, ThemeColors, ToolName, ToolState,
+  GridMode, KatexLike, LoadReport, Stroke, ThemeColors, ToolName, ToolState,
   ViewTransform, WhiteboardNotice, WorldBox,
 } from "./types.js";
 
 export interface WhiteboardOptions {
   katex?: KatexLike | null;
   textPlaceholder?: string;                         // 文字编辑框的占位字（文案归宿主）
-  onChange?: (change: DocChange) => void;           // 纸上的东西变了
+  // 一副白板变了（条目加了 / 拿掉 / 挪了 / 改了，张加了 / 删了，undo / redo）。一个信号，不带内容：
+  // 宿主听到了叫 save() 拿整包字节（攒一会儿再拿也行）。load() 不触发。
+  onChange?: () => void;
+  onPageChange?: () => void;                        // 张的清单变了，或者翻到了另一张
   onViewChange?: () => void;                        // 平移 / 缩放 / 网格变了
   onToolChange?: (tool: ToolName) => void;
   onSelectionChange?: () => void;
@@ -72,6 +80,8 @@ export class Whiteboard {
   private state: ToolState;
   private opts: WhiteboardOptions;
   private loading = false;          // load() 期间不对宿主报「变了」
+  private encoded: Uint8Array | null = null;        // save() 的结果留着，到下一次「变了」为止
+  private pageViews = new Map<string, ViewTransform>();   // 每一张上次看到哪（只在内存里）
   private disposed = false;
   private accent: string | null = null;   // 虚线框的颜色（读宿主的 --accent，主题换了重读）
 
@@ -105,10 +115,17 @@ export class Whiteboard {
     const notify = (n: WhiteboardNotice) => this.opts.onNotice?.(n);
 
     // ---- 文档层 ----
-    this.store = new StrokeStore();
+    this.store = new StrokeStore(newGuid());
     this.history = new History();
     this.history.onChange = () => this.opts.onHistoryChange?.();
-    this.edits = new Edits(this.store, this.history, (c) => { if (!this.loading) this.opts.onChange?.(c); });
+    this.edits = new Edits(
+      this.store, this.history,
+      () => { this.encoded = null; if (!this.loading) this.opts.onChange?.(); },
+      (id) => this.openPage(id),
+    );
+    this.store.subscribe((e) => {
+      if ((e.kind === "pages" || e.kind === "replace") && !this.loading) this.opts.onPageChange?.();
+    });
 
     // ---- 视图层 ----
     this.view = new Viewport();
@@ -192,23 +209,68 @@ export class Whiteboard {
     return this.accent;
   }
 
-  // ---- 文档 ----
+  // ---- 文档：读进、交出 ----
 
-  // 读进一份（整份换掉；undo 清空、选区清掉）。不触发 onChange——这是宿主自己交进来的。
-  load(strokes: Stroke[]): void {
+  // 读进一包字节（整副换掉；undo 清空、选区清掉、翻开第一张）。null = 开一副空白的（一张）。
+  // 不触发 onChange / onPageChange——这是宿主自己交进来的。
+  // 读不了（不是白板的字节、比这个引擎新一个 major、坏了）→ 抛 WhiteboardFormatError，眼前这一副不动。
+  load(bytes: Uint8Array | null): LoadReport {
+    const decoded = bytes ? decodeDeck(bytes) : null;       // 读不了在这里抛，下面的还没开始
     this.loading = true;
     try {
       this.pointers.cancelAll();
       this.editor.close();
       this.selection.clear();
-      this.store.replace(strokes);    // 文字浮层、选区、底图各自听着
+      this.store.replaceAll(decoded ? decoded.pages : [{ id: newGuid(), strokes: [] }]);   // 文字浮层、选区、底图各自听着
       this.history.clear();
+      this.pageViews.clear();
+      this.encoded = null;
     } finally {
       this.loading = false;
     }
+    return decoded ? decoded.report : { formatVersion: null, skipped: 0 };
   }
+  // 交出一包字节：纸上现有的全部（每一张）。擦掉的、undo 历史、视图不在里面。
+  // 交出去的数组引擎自己还留着（到下一次「变了」为止），宿主别改它。
+  save(): Uint8Array {
+    if (!this.encoded) this.encoded = encodeDeck(this.store.deck);
+    return this.encoded;
+  }
+  // 现在交出去会是多少字节。提不提醒由宿主定。
+  get byteSize(): number { return this.save().length; }
+
+  // 翻开的那一张上的条目（宿主导出图片用）。
   get strokes(): readonly Stroke[] { return this.store.all; }
   boundingBox(): WorldBox | null { return this.store.boundingBox(); }
+
+  // ---- 张 ----
+  get pageIds(): readonly string[] { return this.store.pageIds; }
+  get currentPageId(): string { return this.store.currentPageId; }
+  // 翻到某一张。正在进行的一笔、开着的文字编辑框先收完整（落在原来那一张上）；每一张记着自己上次看到哪。
+  openPage(id: string): void {
+    if (id === this.store.currentPageId || !this.store.pageIds.includes(id)) return;
+    this.pointers.cancelAll();
+    this.editor.commit();
+    this.selection.clear();
+    this.pageViews.set(this.store.currentPageId, this.view.snapshot());
+    this.store.openPage(id);
+    const v = this.pageViews.get(id);
+    if (v) this.view.set(v.tx, v.ty, v.scale);
+    else this.resetViewport();
+  }
+  // 在翻开的这一张后面加一张空白的，翻过去。返回新的一张的 id。进 undo。
+  addPage(): string { return this.edits.addPage(); }
+  // 删一张（默认删翻开的这一张）。进 undo。只剩一张时不删，返回 false。
+  removePage(id: string = this.store.currentPageId): boolean {
+    const ok = this.edits.removePage(id);
+    if (ok) this.pageViews.delete(id);
+    return ok;
+  }
+  // 把翻开的这一张上的东西全拿掉。进 undo。
+  clearPage(): void {
+    this.selection.clear();
+    this.edits.erase(this.store.all.slice());
+  }
 
   // ---- undo ----
   undo(): void { this.edits.undo(); }

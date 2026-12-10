@@ -85,12 +85,14 @@ src/
       draw-stroke.ts     画一笔（导出也用）
       text-layer.ts      文字和公式的浮层（KaTeX 由宿主交，可以不交）
     document/            纸上的东西
-      stroke-store.ts    笔画仓（发 id、命中测试、套索）
+      stroke-store.ts    笔画仓（一副 = 几张，翻开一张；命中测试、套索）
       edits.ts           改文档的唯一一道门（改笔画仓 + 记 undo + 通知宿主）
       history.ts         undo / redo 栈
+      format.ts          一副白板的字节格式（说明 = ai-docs/20261210-deck-format.md）
+      guid.ts            条目和张的身份
   shell/                 全屏外壳（ScratchPad 这个 app）
     app.ts               启动 + 界面绑定 + 主题 + 把引擎的「变了」落本机库
-    db.ts                IndexedDB (strokes + meta)
+    db.ts                IndexedDB（meta：整包字节 + 上次的视图）
     export.ts            PNG / PDF / 复制 / 分享
     keyboard.ts          键盘快捷键
     platform-guards.ts   页面级的手势屏蔽
@@ -100,6 +102,7 @@ src/
   vendor/                jspdf / html2canvas / katex（运行时按需注入）
 test/
   engine-guard.test.mjs  引擎守卫（npm test；scripts/build.sh 也会跑）
+  deck-format.test.mjs   字节格式：交出再读进、读不了的三种、不认识的跳过
 ```
 
 ## 数据
@@ -107,11 +110,13 @@ test/
 IndexedDB `scratchpad` 库：
 
 ```
-strokes (keyPath id；id 由引擎发)
-  { id, color, width, points: Float32Array[x,y,p,x,y,p,...], bbox: [x0,y0,x1,y1] }
 meta (key/value)
+  deck:     Uint8Array —— 一副白板的整包字节，引擎交出来、引擎读回去（格式 = ai-docs/20261210-deck-format.md）
   viewport: { tx, ty, scale, gridMode }
 ```
+
+库的第 2 版（2026-12-10）起存整包字节。第 1 版逐笔存的 `strokes` 不读、不转换，升级时删掉：
+**设备上第 1 版（v33 和之前）留下的那张草稿，升到这一版之后就没有了**（user 12-10：「不带。死了就死了。」）。
 
 主题选择存 localStorage `scratchpad.theme`（防 FOUC 内联 script 要早于样式表读）。
 
