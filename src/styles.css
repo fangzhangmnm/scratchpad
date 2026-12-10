@@ -389,7 +389,6 @@ textarea, input {
   overscroll-behavior: contain;
 }
 .menu-panel.hidden { display: none; }
-.menu-diag { white-space: normal; max-width: 260px; line-height: 1.5; word-break: break-word; }
 .menu-info {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11px;
