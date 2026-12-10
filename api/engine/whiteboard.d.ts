@@ -1,0 +1,64 @@
+import { GRID_MODES } from "./board.js";
+import type { DocChange, GridMode, KatexLike, Stroke, ThemeColors, ToolName, Viewport, WhiteboardNotice, WorldBox } from "./types.js";
+export interface WhiteboardOptions {
+    katex?: KatexLike | null;
+    textPlaceholder?: string;
+    onChange?: (change: DocChange) => void;
+    onViewChange?: () => void;
+    onToolChange?: (tool: ToolName) => void;
+    onSelectionChange?: () => void;
+    onHistoryChange?: () => void;
+    onNotice?: (notice: WhiteboardNotice) => void;
+}
+export declare class Whiteboard {
+    readonly root: HTMLElement;
+    private board;
+    private history;
+    private edits;
+    private input;
+    private text;
+    private state;
+    private opts;
+    constructor(container: HTMLElement, opts?: WhiteboardOptions);
+    load(strokes: Stroke[]): void;
+    get strokes(): readonly Stroke[];
+    boundingBox(): WorldBox | null;
+    undo(): void;
+    redo(): void;
+    canUndo(): boolean;
+    canRedo(): boolean;
+    get tool(): ToolName;
+    setTool(tool: ToolName): void;
+    get color(): string;
+    set color(c: string);
+    get width(): number;
+    set width(w: number);
+    get pressureEnabled(): boolean;
+    set pressureEnabled(on: boolean);
+    get singleFingerDraw(): boolean;
+    set singleFingerDraw(on: boolean);
+    get temporaryPan(): boolean;
+    set temporaryPan(on: boolean);
+    get selectionCount(): number;
+    clearSelection(): void;
+    deleteSelection(): void;
+    duplicateSelection(): void;
+    get viewport(): Readonly<Viewport>;
+    get viewSize(): {
+        width: number;
+        height: number;
+    };
+    setViewport(tx: number, ty: number, scale: number): void;
+    resetViewport(): void;
+    zoomBy(factor: number): void;
+    get gridMode(): GridMode;
+    setGridMode(mode: GridMode): void;
+    cycleGridMode(): GridMode;
+    setThemeColors(colors: ThemeColors): void;
+    getThemeColors(): ThemeColors;
+    resize(): void;
+    get katex(): KatexLike | null;
+    setKatex(katex: KatexLike | null): void;
+    cancelAllPointers(): void;
+}
+export { GRID_MODES };

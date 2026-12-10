@@ -14,3 +14,5 @@
 - KaTeX 是可选的，由宿主交给引擎（`setKatex`）；不交时公式照源文本显示。
 - 引擎里的坐标是「画板内坐标」（相对引擎那块画布左上角），不假设自己铺满页面。
 - 引擎不带文案：发生了什么用 `WhiteboardNotice` 报给宿主，措辞归宿主。
+- 引擎内部下一步要分三层（输入、视图、文档）：设计稿 `ai-docs/20261209-engine-three-layers.md`，还没施工（白板工单第 1½ 件）。大局图两张在 `ai-docs/`，`python3 ai-docs/20261209-big-picture.gen.py` 重画。
+- `api/` = tsc 生成的接口头文件（`bash scripts/gen-api.sh`），生成物勿手改；改了引擎或外壳的接口，同一个提交重新生成。
