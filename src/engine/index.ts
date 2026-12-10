@@ -4,9 +4,10 @@
 export { Whiteboard, GRID_MODES } from "./whiteboard.js";
 export type { WhiteboardOptions } from "./whiteboard.js";
 // 导出（PNG / PDF）住在宿主那边，要用同一套画法：
-export { drawStroke } from "./board.js";
-export { renderHtml } from "./textbox.js";
+export { drawStroke } from "./view/draw-stroke.js";
+export { renderHtml } from "./view/text-layer.js";
 export type {
   BBox, DocChange, GridMode, InkStroke, KatexLike, Point, PointArray, Stroke, TextStroke,
-  ThemeColors, ToolName, Viewport, WhiteboardNotice, WorldBox,
+  ThemeColors, ToolName, WhiteboardNotice, WorldBox,
 } from "./types.js";
+export type { ViewTransform as Viewport } from "./types.js";

@@ -1,21 +1,21 @@
-import type { Board } from "./board.js";
+import type { StrokeStore } from "./stroke-store.js";
 import type { History } from "./history.js";
-import type { DocChange, Stroke } from "./types.js";
+import type { DocChange, Stroke, TextContent, TextStroke } from "../types.js";
 export declare class Edits {
-    private board;
+    readonly store: StrokeStore;
     readonly history: History;
     private emit;
-    constructor(board: Board, history: History, emit: (c: DocChange) => void);
+    constructor(store: StrokeStore, history: History, emit: (c: DocChange) => void);
     add(strokes: Stroke[]): void;
-    recordAdded(strokes: Stroke[]): void;
     erase(strokes: Stroke[]): void;
     recordErased(strokes: Stroke[]): void;
     recordMoved(strokes: Stroke[], dx: number, dy: number): void;
-    touched(strokes: Stroke[]): void;
+    editText(stroke: TextStroke, after: TextContent): void;
     forget(stroke: Stroke): void;
     undo(): void;
     redo(): void;
     private _takeOff;
     private _putBack;
     private _shift;
+    private _setText;
 }

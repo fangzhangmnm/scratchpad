@@ -1,4 +1,4 @@
-import type { UndoEntry } from "./types.js";
+import type { Stroke, UndoEntry } from "../types.js";
 
 // 撤销/重做栈 —— 手写编辑与文字编辑共享的属主。
 // 只管存储 + 策略（封顶 100、新动作清 redo）；每种条目的 apply/revert 在 Edits（edits.ts）。
@@ -20,7 +20,7 @@ export class History {
   restoreRedo(entry: UndoEntry): void { this.redoStack.push(entry); this.emit(); }  // undo 施完
   restoreUndo(entry: UndoEntry): void { this.undoStack.push(entry); this.emit(); }  // redo 施完（不清 redo）
   // 把某一笔从还没撤的 "add" 条目里抹掉（屏幕双击切工具时，第一下点出来的那个点不算数）。
-  forgetAdded(stroke: UndoEntry["strokes"][number]): void {
+  forgetAdded(stroke: Stroke): void {
     const i = this.undoStack.findIndex((ent) => ent.type === "add" && ent.strokes.includes(stroke));
     if (i >= 0) { this.undoStack.splice(i, 1); this.emit(); }
   }

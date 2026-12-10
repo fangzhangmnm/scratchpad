@@ -3,7 +3,7 @@ export interface Point {
     x: number;
     y: number;
 }
-export interface Viewport {
+export interface ViewTransform {
     tx: number;
     ty: number;
     scale: number;
@@ -52,7 +52,16 @@ export type UndoEntry = {
     strokes: Stroke[];
     dx: number;
     dy: number;
+} | {
+    type: "edit";
+    stroke: TextStroke;
+    before: TextContent;
+    after: TextContent;
 };
+export interface TextContent {
+    source: string;
+    width: number;
+}
 export interface TextPlaceRect {
     sx: number;
     sy: number;

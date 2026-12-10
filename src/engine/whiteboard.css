@@ -27,6 +27,9 @@
 .wb-root[data-tool="eraser"] .wb-canvas { cursor: cell; }
 .wb-root[data-tool="text"] .wb-canvas { cursor: text; }
 .wb-root[data-tool="select"] .wb-canvas { cursor: crosshair; }
+/* 文字工具：悬停在文字块上 = 能拖；正在拖 */
+.wb-root[data-cursor="move"] .wb-canvas { cursor: move; }
+.wb-root[data-cursor="grabbing"] .wb-canvas { cursor: grabbing; }
 .wb-root[data-panning="1"] .wb-canvas { cursor: grabbing !important; }
 
 /* ---- 文字 + 公式浮层 ---- */
@@ -52,19 +55,7 @@
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--ink, #1b1b1b);
-  pointer-events: none;
-}
-.wb-root[data-tool="text"] .wb-text-stroke {
-  pointer-events: auto;
-  cursor: move;             /* 拖动手柄；空白处点击仍能 fire pointerdown */
-}
-.wb-root[data-tool="text"] .wb-text-stroke:hover {
-  outline: 1px dashed var(--accent, #8a481e);
-  outline-offset: 4px;
-}
-.wb-text-stroke.dragging {
-  opacity: 0.7;
-  cursor: grabbing !important;
+  pointer-events: none;        /* 文字块不接指针：点击、拖动归输入层的文字工具（按 bbox 命中） */
 }
 .wb-text-stroke .katex { font-size: 1.1em; }
 .wb-text-stroke .katex-display { margin: 0.3em 0; }
@@ -102,13 +93,3 @@
   user-select: text;
 }
 .wb-text-editor::placeholder { color: var(--ink-soft, #555); font-size: 11px; opacity: 0.7; }
-
-/* 拖动文字工具时画的虚线框，松手才落编辑框 */
-.wb-text-draft {
-  position: absolute;
-  border: 2px dashed var(--accent, #8a481e);
-  background: color-mix(in srgb, var(--accent, #8a481e) 6%, transparent);
-  pointer-events: none;
-  z-index: 28;
-}
-.wb-text-draft[hidden] { display: none; }

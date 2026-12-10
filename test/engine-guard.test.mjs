@@ -1,10 +1,11 @@
 // 守卫：白板引擎（src/engine）不碰本机存储、不联网、不在整个页面上挂监听、不自带 KaTeX、
 // 不 import 引擎外面的东西。机械地扫源码（去掉注释之后）。
+// 再加一条：引擎里面三层（input / view / document）的 import 方向。
 // created 2026-12-09 by Claude Fable 5.2（白板工单第 1 件）
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { join, dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ENGINE = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "engine");
@@ -64,13 +65,46 @@ test("引擎不碰本机存储、不联网、不在整个页面上挂监听", ()
   assert.deepEqual(hits, []);
 });
 
+function imports(file) {
+  const src = stripComments(readFileSync(file, "utf8"));
+  return [...src.matchAll(/\bfrom\s+["']([^"']+)["']/g)].map((m) => m[1]);
+}
+
 test("引擎不 import 引擎外面的东西", () => {
   const hits = [];
   for (const f of sources(ENGINE)) {
-    const src = stripComments(readFileSync(f, "utf8"));
-    for (const m of src.matchAll(/\bfrom\s+["']([^"']+)["']/g)) {
-      const spec = m[1];
-      if (!spec.startsWith("./")) hits.push(`${f.slice(ENGINE.length + 1)} import ${spec}`);
+    for (const spec of imports(f)) {
+      const target = spec.startsWith(".") ? resolve(dirname(f), spec) : null;
+      if (!target || !(target + sep).startsWith(ENGINE + sep)) hits.push(`${f.slice(ENGINE.length + 1)} import ${spec}`);
+    }
+  }
+  assert.deepEqual(hits, []);
+});
+
+// 引擎里面分三层，只许上面的知道下面的（白板工单第 1½ 件，added by Claude Fable 5.2 2026-12-10）：
+//   input/ 可以 import view/、document/；view/ 可以 import document/；document/ 谁也不 import。
+//   三层都可以 import 根上的 types.ts；谁也不 import 根上的 whiteboard.ts / index.ts（接线的地方知道三层，三层不知道它）。
+test("引擎三层：document 不知道 view / input，view 不知道 input，三层都不知道接线的地方", () => {
+  const LAYERS = ["document", "view", "input"];           // 从下到上
+  const layerOf = (abs) => {
+    const top = abs.slice(ENGINE.length + 1).split(sep)[0];
+    return LAYERS.includes(top) ? top : null;             // null = 根上的文件
+  };
+  for (const l of LAYERS) assert.ok(sources(join(ENGINE, l)).length > 0, `src/engine/${l}/ 里应该有源文件`);
+  const hits = [];
+  for (const f of sources(ENGINE)) {
+    const from = layerOf(f);
+    if (!from) continue;
+    for (const spec of imports(f)) {
+      if (!spec.startsWith(".")) continue;
+      const target = resolve(dirname(f), spec);
+      const to = layerOf(target);
+      const rel = `${f.slice(ENGINE.length + 1)} import ${spec}`;
+      if (!to) {
+        if (!/[\\/]types\.js$/.test(target)) hits.push(`${rel}（根上只许 import types）`);
+      } else if (LAYERS.indexOf(to) > LAYERS.indexOf(from)) {
+        hits.push(`${rel}（${from} 不许知道 ${to}）`);
+      }
     }
   }
   assert.deepEqual(hits, []);

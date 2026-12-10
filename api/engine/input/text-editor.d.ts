@@ -1,0 +1,25 @@
+import type { TextPlaceRect, TextStroke, ToolState, WhiteboardNotice } from "../types.js";
+import type { Edits } from "../document/edits.js";
+import type { ViewportReader } from "../view/viewport.js";
+export interface TextEditorDeps {
+    editor: HTMLTextAreaElement;
+    editorWrap: HTMLElement;
+    settings: Readonly<ToolState>;
+    view: ViewportReader;
+    edits: Edits;
+    notify: (n: WhiteboardNotice) => void;
+    hideBlock: (stroke: TextStroke | null) => void;
+}
+export declare class TextEditor {
+    private d;
+    private editing;
+    private onKey;
+    private onBlur;
+    constructor(d: TextEditorDeps);
+    dispose(): void;
+    open(arg: TextStroke | TextPlaceRect): void;
+    dismissIfEmpty(): void;
+    close(): void;
+    private handleKey;
+    private commit;
+}

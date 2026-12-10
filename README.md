@@ -73,13 +73,21 @@ src/
     index.ts             导出面
     whiteboard.ts        Whiteboard：对宿主的唯一入口，在宿主给的容器里建自己的 DOM
     whiteboard.css       引擎自己的样式（宿主链接）
-    board.ts             画布 + viewport + 渲染 + grid + 选区
-    stroke-store.ts      笔画仓（发 id、命中测试、套索）
-    input.ts             指针 / 滚轮 + 手势 + 防误触
-    edits.ts             改文档的唯一一道门（改笔画仓 + 记 undo + 通知宿主）
-    history.ts           undo / redo 栈
-    textbox.ts           文字和公式框（KaTeX 由宿主交，可以不交）
-    types.ts
+    types.ts             三层共用的类型
+    input/               把指针变成对文档的修改
+      pointers.ts        指针路由：这一下归哪个工具；手势 + 防误触
+      tools/             笔、橡皮、平移、套索、文字，各一个文件（接口在 tool.ts）
+      selection.ts       选区
+      text-editor.ts     文字编辑框
+    view/                把文档画出来
+      viewport.ts        平移 / 缩放的数和坐标换算
+      renderer.ts        画布 + 网格 + 底图
+      draw-stroke.ts     画一笔（导出也用）
+      text-layer.ts      文字和公式的浮层（KaTeX 由宿主交，可以不交）
+    document/            纸上的东西
+      stroke-store.ts    笔画仓（发 id、命中测试、套索）
+      edits.ts           改文档的唯一一道门（改笔画仓 + 记 undo + 通知宿主）
+      history.ts         undo / redo 栈
   shell/                 全屏外壳（ScratchPad 这个 app）
     app.ts               启动 + 界面绑定 + 主题 + 把引擎的「变了」落本机库
     db.ts                IndexedDB (strokes + meta)

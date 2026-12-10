@@ -1,5 +1,5 @@
-import { GRID_MODES } from "./board.js";
-import type { DocChange, GridMode, KatexLike, Stroke, ThemeColors, ToolName, Viewport, WhiteboardNotice, WorldBox } from "./types.js";
+import { GRID_MODES } from "./view/renderer.js";
+import type { DocChange, GridMode, KatexLike, Stroke, ThemeColors, ToolName, ViewTransform, WhiteboardNotice, WorldBox } from "./types.js";
 export interface WhiteboardOptions {
     katex?: KatexLike | null;
     textPlaceholder?: string;
@@ -12,14 +12,23 @@ export interface WhiteboardOptions {
 }
 export declare class Whiteboard {
     readonly root: HTMLElement;
-    private board;
+    private store;
     private history;
     private edits;
-    private input;
-    private text;
+    private view;
+    private renderer;
+    private textLayer;
+    private selection;
+    private editor;
+    private pointers;
     private state;
     private opts;
+    private loading;
+    private disposed;
+    private accent;
     constructor(container: HTMLElement, opts?: WhiteboardOptions);
+    dispose(): void;
+    private accentColor;
     load(strokes: Stroke[]): void;
     get strokes(): readonly Stroke[];
     boundingBox(): WorldBox | null;
@@ -43,7 +52,7 @@ export declare class Whiteboard {
     clearSelection(): void;
     deleteSelection(): void;
     duplicateSelection(): void;
-    get viewport(): Readonly<Viewport>;
+    get viewport(): Readonly<ViewTransform>;
     get viewSize(): {
         width: number;
         height: number;

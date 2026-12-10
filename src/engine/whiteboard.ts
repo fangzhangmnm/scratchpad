@@ -11,17 +11,34 @@
 //   - 键盘快捷键、页面级的手势屏蔽、切后台时调 cancelAllPointers()、
 //     window / visualViewport 尺寸变化时调 resize()。
 //   - 想要公式就 setKatex(katex)，不想要就不交。
+//   - 把白板关掉时调 dispose()。
 //
-// created 2026-12-09 by Claude Fable 5.2
+// 引擎里面分三层，只许上面的知道下面的（守卫测试按目录查）：
+//   input/     把指针变成对文档的修改（指针路由、五个工具、选区、文字编辑框）
+//   view/      把文档画出来（视图的数、渲染、画一笔、文字浮层）
+//   document/  纸上的东西（笔画仓、改文档的门、undo 栈）
+// 这个文件是接线的地方：建 DOM、把三层连起来、把宿主的调用转给对应的那一层。它知道三层，三层不知道它。
+//
+// created 2026-12-09 by Claude Fable 5.2 · edited by Claude Fable 5.2 2026-12-10（白板工单第 1½ 件：分三层 + dispose）
 
-import { Board, GRID_MODES } from "./board.js";
-import { Edits } from "./edits.js";
-import { History } from "./history.js";
-import { InputController } from "./input.js";
-import { TextManager } from "./textbox.js";
+import { StrokeStore } from "./document/stroke-store.js";
+import { Edits } from "./document/edits.js";
+import { History } from "./document/history.js";
+import { Viewport } from "./view/viewport.js";
+import { Renderer, GRID_MODES } from "./view/renderer.js";
+import { TextLayer } from "./view/text-layer.js";
+import { Pointers } from "./input/pointers.js";
+import { Selection, deleteSelected, duplicateSelected } from "./input/selection.js";
+import { TextEditor } from "./input/text-editor.js";
+import type { Tool, ToolContext } from "./input/tools/tool.js";
+import { PenTool } from "./input/tools/pen.js";
+import { EraserTool } from "./input/tools/eraser.js";
+import { PanTool } from "./input/tools/pan.js";
+import { LassoTool } from "./input/tools/lasso.js";
+import { TextTool } from "./input/tools/text.js";
 import type {
   DocChange, GridMode, KatexLike, Stroke, ThemeColors, ToolName, ToolState,
-  Viewport, WhiteboardNotice, WorldBox,
+  ViewTransform, WhiteboardNotice, WorldBox,
 } from "./types.js";
 
 export interface WhiteboardOptions {
@@ -37,13 +54,20 @@ export interface WhiteboardOptions {
 
 export class Whiteboard {
   readonly root: HTMLElement;
-  private board: Board;
+  private store: StrokeStore;
   private history: History;
   private edits: Edits;
-  private input: InputController;
-  private text: TextManager;
+  private view: Viewport;
+  private renderer: Renderer;
+  private textLayer: TextLayer;
+  private selection: Selection;
+  private editor: TextEditor;
+  private pointers: Pointers;
   private state: ToolState;
   private opts: WhiteboardOptions;
+  private loading = false;          // load() 期间不对宿主报「变了」
+  private disposed = false;
+  private accent: string | null = null;   // 虚线框的颜色（读宿主的 --accent，主题换了重读）
 
   constructor(container: HTMLElement, opts: WhiteboardOptions = {}) {
     this.opts = opts;
@@ -62,12 +86,9 @@ export class Whiteboard {
     const overlayInner = make("div", "wb-text-overlay-inner", overlay);
     const editorWrap = make("div", "wb-text-editor-wrap", this.root);
     editorWrap.hidden = true;
-    const editor = make("textarea", "wb-text-editor", editorWrap);
-    editor.spellcheck = false;
-    editor.placeholder = opts.textPlaceholder ?? "";
-    const textDraft = make("div", "wb-text-draft", this.root);
-    textDraft.setAttribute("aria-hidden", "true");
-    textDraft.hidden = true;
+    const editorEl = make("textarea", "wb-text-editor", editorWrap);
+    editorEl.spellcheck = false;
+    editorEl.placeholder = opts.textPlaceholder ?? "";
 
     this.state = {
       tool: "pen", color: "ink", width: 2.2,
@@ -77,18 +98,61 @@ export class Whiteboard {
 
     const notify = (n: WhiteboardNotice) => this.opts.onNotice?.(n);
 
-    this.board = new Board(canvas);
+    // ---- 文档层 ----
+    this.store = new StrokeStore();
     this.history = new History();
     this.history.onChange = () => this.opts.onHistoryChange?.();
-    this.edits = new Edits(this.board, this.history, (c) => this.opts.onChange?.(c));
-    this.text = new TextManager(this.board, {
-      state: this.state, edits: this.edits, overlayInner, editor, editorWrap, notify,
+    this.edits = new Edits(this.store, this.history, (c) => { if (!this.loading) this.opts.onChange?.(c); });
+
+    // ---- 视图层 ----
+    this.view = new Viewport();
+    this.renderer = new Renderer(canvas, this.store, this.view);
+    this.textLayer = new TextLayer(overlayInner, this.store, this.view);
+    this.textLayer.katex = opts.katex ?? null;
+    this.store.subscribe(() => this.renderer.invalidate());
+    this.view.onChange = () => { this.renderer.invalidate(); this.opts.onViewChange?.(); };
+    // 每帧画完：文字浮层跟上视图
+    this.renderer.onAfterPaint = () => this.textLayer.updateTransform();
+
+    // ---- 输入层 ----
+    const requestPaint = () => this.renderer.requestPaint();
+    this.selection = new Selection(this.store, requestPaint);
+    this.selection.onChange = () => this.opts.onSelectionChange?.();
+    this.editor = new TextEditor({
+      editor: editorEl, editorWrap, settings: this.state, view: this.view, edits: this.edits, notify,
+      hideBlock: (s) => this.textLayer.setHidden(s),
     });
-    this.text.katex = opts.katex ?? null;
-    this.input = new InputController(this.board, {
-      state: this.state, edits: this.edits, root: this.root, textDraft, notify,
-      onTextPlace: (rect) => this.text.openEditor(rect),
-      onTextDismiss: () => this.text.dismissIfEmpty(),
+    const ctx: ToolContext = {
+      settings: this.state, view: this.view, doc: this.store, edits: this.edits,
+      selection: this.selection, requestPaint, notify,
+    };
+    const setPanning = (on: boolean) => {
+      if (on) this.root.dataset.panning = "1";
+      else delete this.root.dataset.panning;
+    };
+    // 五个工具。加一种 = 加一个文件、在这里登记一行。
+    const tools: Record<ToolName, Tool> = {
+      pen: new PenTool(ctx),
+      eraser: new EraserTool(ctx),
+      hand: new PanTool(this.view, setPanning),
+      select: new LassoTool(ctx),
+      text: new TextTool(ctx, {
+        editor: this.editor,
+        accent: () => this.accentColor(),
+        setCursor: (c) => { if (c) this.root.dataset.cursor = c; else delete this.root.dataset.cursor; },
+      }),
+    };
+    // 叠在底图上的：各个工具正在进行的东西，最上面是选区的框
+    for (const t of Object.values(tools)) {
+      if (t.paint) this.renderer.addPainter((c, v, colors) => t.paint!(c, v, colors));
+    }
+    this.renderer.addPainter((c, v) => this.selection.paint(c, v));
+
+    this.pointers = new Pointers(canvas, {
+      settings: this.state, viewport: this.view, notify, setPanning,
+      toolFor: (name) => tools[name],
+      undo: () => this.edits.undo(),
+      redo: () => this.edits.redo(),
       // 屏幕双击（见过笔的设备上的手指）→ 笔 ↔ 橡皮
       onDoubleTap: () => {
         const next: ToolName = this.state.tool === "eraser" ? "pen" : "eraser";
@@ -96,30 +160,48 @@ export class Whiteboard {
         notify({ kind: "double-tap-tool", tool: next });
       },
     });
+  }
 
-    // 每帧渲染后：文字浮层跟上视图 + 和笔画仓对账
-    this.board.addRenderListener(() => {
-      this.text.updateOverlayTransform();
-      this.text.syncOverlay();
-    });
-    this.board.onStrokesMoved = () => this.text.refreshPositions();
-    this.board.onSelectionChange = () => this.opts.onSelectionChange?.();
-    this.board.onViewChange = () => this.opts.onViewChange?.();
+  // 宿主把白板关掉：放掉所有监听和尺寸观察，把引擎建的 DOM 从容器里拿走。之后这个对象不能再用。
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.loading = true;            // 收尾时不再对宿主报「变了」
+    this.pointers.dispose();
+    this.editor.dispose();
+    this.selection.dispose();
+    this.textLayer.dispose();
+    this.renderer.dispose();
+    this.view.onChange = null;
+    this.history.onChange = null;
+    this.opts = {};
+    this.root.remove();
+  }
+
+  private accentColor(): string {
+    if (this.accent == null) {
+      this.accent = getComputedStyle(this.root).getPropertyValue("--accent").trim() || "#8a481e";
+    }
+    return this.accent;
   }
 
   // ---- 文档 ----
 
   // 读进一份（整份换掉；undo 清空、选区清掉）。不触发 onChange——这是宿主自己交进来的。
   load(strokes: Stroke[]): void {
-    this.input.cancelAllPointers();
-    this.board.clearSelection();
-    this.board.setStrokes(strokes);
-    this.text.renderAll();
-    this.text.updateOverlayTransform();
-    this.history.clear();
+    this.loading = true;
+    try {
+      this.pointers.cancelAll();
+      this.editor.close();
+      this.selection.clear();
+      this.store.replace(strokes);    // 文字浮层、选区、底图各自听着
+      this.history.clear();
+    } finally {
+      this.loading = false;
+    }
   }
-  get strokes(): readonly Stroke[] { return this.board.store.all; }
-  boundingBox(): WorldBox | null { return this.board.computeBoundingBox(); }
+  get strokes(): readonly Stroke[] { return this.store.all; }
+  boundingBox(): WorldBox | null { return this.store.boundingBox(); }
 
   // ---- undo ----
   undo(): void { this.edits.undo(); }
@@ -133,7 +215,8 @@ export class Whiteboard {
     this.state.tool = tool;
     this.root.dataset.tool = tool;
     // 切离套索 → 弃选区 (高亮不残留到别的工具)
-    if (tool !== "select") this.board.clearSelection();
+    if (tool !== "select") this.selection.clear();
+    this.pointers.clearHover();
     this.opts.onToolChange?.(tool);
   }
   get color(): string { return this.state.color; }
@@ -151,41 +234,55 @@ export class Whiteboard {
   set temporaryPan(on: boolean) { this.state.temporaryPan = !!on; }
 
   // ---- 选区 ----
-  get selectionCount(): number { return this.board.selection.length; }
-  clearSelection(): void { this.board.clearSelection(); }
-  deleteSelection(): void { this.input.deleteSelection(); }
-  duplicateSelection(): void { this.input.duplicateSelection(); }
+  get selectionCount(): number { return this.selection.items.length; }
+  clearSelection(): void { this.selection.clear(); }
+  deleteSelection(): void { deleteSelected(this.selection, this.edits, (n) => this.opts.onNotice?.(n)); }
+  duplicateSelection(): void {
+    duplicateSelected(this.selection, this.edits, this.view, (n) => this.opts.onNotice?.(n));
+  }
 
   // ---- 视图 ----
-  get viewport(): Readonly<Viewport> { return this.board.viewport; }
+  get viewport(): Readonly<ViewTransform> { return this.view.snapshot(); }
   get viewSize(): { width: number; height: number } {
-    return { width: this.board.viewWidth, height: this.board.viewHeight };
+    return { width: this.renderer.viewWidth, height: this.renderer.viewHeight };
   }
-  setViewport(tx: number, ty: number, scale: number): void { this.board.setViewport(tx, ty, scale); }
-  resetViewport(): void { this.board.resetViewport(); }
+  setViewport(tx: number, ty: number, scale: number): void { this.view.set(tx, ty, scale); }
+  resetViewport(): void {
+    this.view.set(this.renderer.viewWidth / 2, this.renderer.viewHeight / 2, 1);
+  }
   // 以画板中心为锚缩放 (factor > 1 放大)
   zoomBy(factor: number): void {
-    this.board.zoomAt(this.board.viewWidth / 2, this.board.viewHeight / 2, factor);
+    this.view.zoomAt(this.renderer.viewWidth / 2, this.renderer.viewHeight / 2, factor);
   }
-  get gridMode(): GridMode { return this.board.gridMode; }
-  setGridMode(mode: GridMode): void { this.board.setGridMode(mode); }
-  cycleGridMode(): GridMode { return this.board.cycleGridMode(); }
+  get gridMode(): GridMode { return this.renderer.gridMode; }
+  setGridMode(mode: GridMode): void {
+    if (!GRID_MODES.includes(mode)) return;
+    this.renderer.gridMode = mode;
+    this.renderer.invalidate();
+    this.opts.onViewChange?.();
+  }
+  cycleGridMode(): GridMode {
+    const i = GRID_MODES.indexOf(this.renderer.gridMode);
+    this.setGridMode(GRID_MODES[(i + 1) % GRID_MODES.length]);
+    return this.renderer.gridMode;
+  }
   // 主题色由宿主给（引擎不读页面的 CSS 变量）。"ink" 色的笔画和文字跟着换。
   setThemeColors(colors: ThemeColors): void {
-    this.board.setThemeColors(colors);
-    this.text.refreshThemeColors();
+    this.renderer.setThemeColors(colors);
+    this.textLayer.setInk(colors.ink);
+    this.accent = null;
   }
-  getThemeColors(): ThemeColors { return this.board.getThemeColors(); }
+  getThemeColors(): ThemeColors { return this.renderer.getThemeColors(); }
   // 宿主在页面级尺寸信号（window.resize、visualViewport）来时调；画布自己的尺寸变化引擎自己看着。
-  resize(): void { this.board.resize(); }
+  resize(): void { this.renderer.resize(); }
 
   // ---- 公式 ----
-  get katex(): KatexLike | null { return this.text.katex; }
-  setKatex(katex: KatexLike | null): void { this.text.setKatex(katex); }
+  get katex(): KatexLike | null { return this.textLayer.katex; }
+  setKatex(katex: KatexLike | null): void { this.textLayer.setKatex(katex); }
 
   // ---- 输入 ----
   // 失焦 / 切后台 / 系统打断时宿主调：丢弃所有在途指针，回到干净基线。
-  cancelAllPointers(): void { this.input.cancelAllPointers(); }
+  cancelAllPointers(): void { this.pointers.cancelAll(); }
 }
 
 export { GRID_MODES };

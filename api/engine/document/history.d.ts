@@ -1,4 +1,4 @@
-import type { UndoEntry } from "./types.js";
+import type { Stroke, UndoEntry } from "../types.js";
 export declare class History {
     undoStack: UndoEntry[];
     redoStack: UndoEntry[];
@@ -8,7 +8,7 @@ export declare class History {
     takeRedo(): UndoEntry | undefined;
     restoreRedo(entry: UndoEntry): void;
     restoreUndo(entry: UndoEntry): void;
-    forgetAdded(stroke: UndoEntry["strokes"][number]): void;
+    forgetAdded(stroke: Stroke): void;
     clear(): void;
     canUndo(): boolean;
     canRedo(): boolean;
