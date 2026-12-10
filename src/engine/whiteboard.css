@@ -1,0 +1,114 @@
+/* 白板引擎自己的样式。宿主在页面上链接这一份；容器的位置和尺寸由宿主定。
+   颜色读宿主的 CSS 变量（--ink / --ink-soft / --bg / --accent / --danger / --shadow），都带兜底值。
+   层级：.wb-root 不另起层叠上下文，下面几个 z-index 和宿主页面上的元素一起排
+   （ScratchPad 全屏外壳靠这个让编辑框盖过顶栏）；想关在里面的宿主给容器加 isolation: isolate。 */
+
+.wb-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.wb-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: crosshair;
+}
+
+.wb-root[data-tool="hand"] .wb-canvas { cursor: grab; }
+.wb-root[data-tool="eraser"] .wb-canvas { cursor: cell; }
+.wb-root[data-tool="text"] .wb-canvas { cursor: text; }
+.wb-root[data-tool="select"] .wb-canvas { cursor: crosshair; }
+.wb-root[data-panning="1"] .wb-canvas { cursor: grabbing !important; }
+
+/* ---- 文字 + 公式浮层 ---- */
+.wb-text-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 5;                 /* 在画布之上 */
+}
+.wb-text-overlay-inner {
+  position: absolute;
+  top: 0; left: 0;
+  transform-origin: 0 0;       /* viewport transform 从这施加 */
+}
+.wb-text-stroke {
+  position: absolute;
+  top: 0; left: 0;
+  transform-origin: 0 0;
+  font: 14px/1.5 -apple-system, "Segoe UI", "PingFang SC", sans-serif;
+  /* JS 会在 inline style 上塞 width 字段 (用户在 editor 上 resize 决定的)。
+     没塞 width 时退到 pre 不换行；塞了 width 就 pre-wrap 在那个宽度断行。*/
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--ink, #1b1b1b);
+  pointer-events: none;
+}
+.wb-root[data-tool="text"] .wb-text-stroke {
+  pointer-events: auto;
+  cursor: move;             /* 拖动手柄；空白处点击仍能 fire pointerdown */
+}
+.wb-root[data-tool="text"] .wb-text-stroke:hover {
+  outline: 1px dashed var(--accent, #8a481e);
+  outline-offset: 4px;
+}
+.wb-text-stroke.dragging {
+  opacity: 0.7;
+  cursor: grabbing !important;
+}
+.wb-text-stroke .katex { font-size: 1.1em; }
+.wb-text-stroke .katex-display { margin: 0.3em 0; }
+.wb-text-stroke-err {
+  color: var(--danger, #c0392b);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.wb-text-editor-wrap {
+  position: absolute;
+  z-index: 30;
+  transform-origin: 0 0;
+}
+.wb-text-editor-wrap[hidden] { display: none; }
+.wb-text-editor {
+  display: block;
+  min-width: 80px;             /* 拖出来的框可以很窄；放宽 */
+  min-height: 24px;            /* 一行 */
+  max-width: 80vw;
+  max-height: 70vh;
+  padding: 0;                   /* 关键：编辑器和渲染后的字位置必须一致 */
+  margin: 0;
+  border: 0;
+  font: 14px/1.5 -apple-system, "Segoe UI", "PingFang SC", sans-serif;
+  color: var(--ink, #1b1b1b);
+  background: var(--bg, #f6f4ef);
+  outline: 2px dashed var(--accent, #8a481e);    /* outline 不占布局，画在外面 */
+  outline-offset: 0;
+  resize: both;
+  box-shadow: var(--shadow, 0 6px 24px rgba(0, 0, 0, 0.08));
+  overflow: auto;
+  /* 编辑框里要能选中 / 长按弹 callout 粘贴（宿主页面常把这些关掉） */
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.wb-text-editor::placeholder { color: var(--ink-soft, #555); font-size: 11px; opacity: 0.7; }
+
+/* 拖动文字工具时画的虚线框，松手才落编辑框 */
+.wb-text-draft {
+  position: absolute;
+  border: 2px dashed var(--accent, #8a481e);
+  background: color-mix(in srgb, var(--accent, #8a481e) 6%, transparent);
+  pointer-events: none;
+  z-index: 28;
+}
+.wb-text-draft[hidden] { display: none; }

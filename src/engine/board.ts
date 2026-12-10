@@ -8,7 +8,6 @@
 //
 // 渲染时按当前主题解析 "ink" → 当前 ink 色 (theme swap 时自动重渲)。
 
-import { getMeta, setMeta, debounce } from "./db.js";
 import { StrokeStore } from "./stroke-store.js";
 import type {
   Viewport,
@@ -42,8 +41,8 @@ export class Board {
   _lassoWorld: number[] | null;
   onSelectionChange: (() => void) | null;
   onStrokesMoved: (() => void) | null;
-  _renderListeners: Array<() => void> = []; // 渲染后回调（app 层挂：浮层同步 + HUD 更新），取代旧的 board.render 猴补丁
-  _persistViewport: () => void;
+  onViewChange: (() => void) | null = null;  // 视图（平移 / 缩放 / 网格）变了；存不存归宿主
+  _renderListeners: Array<() => void> = []; // 渲染后回调（文字浮层同步）
   _initialized?: boolean;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -68,53 +67,35 @@ export class Board {
     // _lassoWorld = 正在拖的套索多边形 (世界坐标 flat [x,y,...])，松手即清。
     this.selection = [];
     this._lassoWorld = null;
-    this.onSelectionChange = null;      // app 层挂：选区变了 → 重定位删除 chip
-    this.onStrokesMoved = null;         // app 层挂：translateStrokes 后 → 刷新文字 DOM 位置
+    this.onSelectionChange = null;      // 选区变了（Whiteboard 转给宿主）
+    this.onStrokesMoved = null;         // translateStrokes 后 → 刷新文字 DOM 位置
 
     this.resize();
-    window.addEventListener("resize", () => this.resize());
-    // iOS / iPad PWA：地址栏 / 状态栏推送或键盘弹出会改 visualViewport，但不一定
-    // 触发 window.resize。如果不响应，canvas 内部 pixel buffer 还是旧尺寸被 CSS
-    // 拉伸到新 viewport → 渲染像素和 clientX/Y 错位 → 笔迹和落点 drift。借鉴
-    // WebPaint v54 教训 (docs/20260529-canvas-resize.md)。
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener("resize", () => this.resize());
-      window.visualViewport.addEventListener("scroll", () => this.resize());
-    }
-    // 兜底：直接观察 canvas 的 CSS 尺寸变化 (Safari URL bar 推送 / PWA 容器 reflow
-    // / 折叠屏旋转等都会动 canvas 而不动 window)
+    // 只观察自己这块画布的 CSS 尺寸。页面级的信号（window.resize、visualViewport）引擎不听——
+    // iOS 上地址栏 / 键盘推 visualViewport 时不一定动到画布的尺寸，那几路由宿主听了之后调 resize()
+    // （教训见 docs/20260529-canvas-resize.md）。
     if (typeof ResizeObserver !== "undefined") {
       const ro = new ResizeObserver(() => this.resize());
       ro.observe(this.canvas);
     }
-    this._persistViewport = debounce(() => {
-      setMeta("viewport", { ...this.viewport, gridMode: this.gridMode }).catch(() => {});
-    }, 300);
   }
+
+  private _viewChanged(): void { if (this.onViewChange) this.onViewChange(); }
 
   setStrokes(strokes: Stroke[]): void {
     this.store.replace(strokes);   // store emit change → requestRender
   }
 
-  async restoreViewport(): Promise<void> {
-    const v = await getMeta("viewport").catch(() => null);
-    if (v && typeof v.tx === "number") {
-      this.viewport = { tx: v.tx, ty: v.ty, scale: clamp(v.scale, this.minScale, this.maxScale) };
-      if (v.gridMode && GRID_MODES.includes(v.gridMode)) this.gridMode = v.gridMode;
-    }
-    this.requestRender();
-  }
-
   resetViewport(): void {
     this.viewport = { tx: this.canvas.clientWidth / 2, ty: this.canvas.clientHeight / 2, scale: 1 };
-    this._persistViewport();
+    this._viewChanged();
     this.requestRender();
   }
 
   setGridMode(mode: GridMode): void {
     if (!GRID_MODES.includes(mode)) return;
     this.gridMode = mode;
-    this._persistViewport();
+    this._viewChanged();
     this.requestRender();
   }
 
@@ -136,7 +117,9 @@ export class Board {
     return { ink: this._inkColor, bg: this._bgColor, line: this._gridColor };
   }
 
-  // 屏幕 ↔ 世界
+  // 画板内坐标 ↔ 世界（「screen」= 相对这块画布左上角的 CSS px，不是整个页面）
+  get viewWidth(): number { return this.canvas.clientWidth; }
+  get viewHeight(): number { return this.canvas.clientHeight; }
   screenToWorld(sx: number, sy: number): Point {
     const { tx, ty, scale } = this.viewport;
     return { x: (sx - tx) / scale, y: (sy - ty) / scale };
@@ -150,7 +133,7 @@ export class Board {
   pan(dx: number, dy: number): void {
     this.viewport.tx += dx;
     this.viewport.ty += dy;
-    this._persistViewport();
+    this._viewChanged();
     this.requestRender();
   }
 
@@ -163,7 +146,7 @@ export class Board {
     this.viewport.tx = anchorX - (anchorX - this.viewport.tx) * k;
     this.viewport.ty = anchorY - (anchorY - this.viewport.ty) * k;
     this.viewport.scale = newScale;
-    this._persistViewport();
+    this._viewChanged();
     this.requestRender();
   }
 
@@ -172,7 +155,7 @@ export class Board {
     this.viewport.tx = tx;
     this.viewport.ty = ty;
     this.viewport.scale = clamp(scale, this.minScale, this.maxScale);
-    this._persistViewport();
+    this._viewChanged();
     this.requestRender();
   }
 
@@ -293,8 +276,9 @@ export class Board {
 
   // ---- 渲染 ----
   resize(): void {
-    const w = this.canvas.clientWidth || window.innerWidth;
-    const h = this.canvas.clientHeight || window.innerHeight;
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    if (!w || !h) return;   // 还没排版（宿主的容器没有尺寸）；有了尺寸 ResizeObserver 会再叫
     const dpr = Math.max(1, window.devicePixelRatio || 1);
     const tw = Math.round(w * dpr);
     const th = Math.round(h * dpr);

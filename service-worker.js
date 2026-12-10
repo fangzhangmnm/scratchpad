@@ -23,6 +23,7 @@ const STATIC_PRECACHE = [
   "./icon-512.png",
   "./apple-touch-icon-180.png",
   "./src/styles.css",
+  "./src/engine/whiteboard.css",
   "./src/version.js",
   "./src/vendor/jspdf.umd.min.js",
   "./src/vendor/html2canvas/html2canvas.min.js",

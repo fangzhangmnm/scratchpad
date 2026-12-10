@@ -1,0 +1,12 @@
+// 白板引擎的导出面。外壳（和以后别的宿主）只从这里拿东西。
+// 导出面还没定稿：字节格式、多张、「笔正在写」是白板工单的第 2、3 件；出货前给 user 过目（第 4 件）。
+
+export { Whiteboard, GRID_MODES } from "./whiteboard.js";
+export type { WhiteboardOptions } from "./whiteboard.js";
+// 导出（PNG / PDF）住在宿主那边，要用同一套画法：
+export { drawStroke } from "./board.js";
+export { renderHtml } from "./textbox.js";
+export type {
+  BBox, DocChange, GridMode, InkStroke, KatexLike, Point, PointArray, Stroke, TextStroke,
+  ThemeColors, ToolName, Viewport, WhiteboardNotice, WorldBox,
+} from "./types.js";

@@ -8,31 +8,13 @@
 //   { type: "text", id, x, y, source, color, bbox: [x0,y0,x1,y1] }
 // 老的手写笔画没有 type 字段 (兼容)。
 
-import { addStroke, deleteStrokes, putStrokeWithId } from "./db.js";
-import type { Stroke, TextStroke, TextPlaceRect } from "./types.js";
-import type { Board } from "./board.js";
+//
+// KaTeX 是可选的：宿主交了就渲染公式，没交就把源文本原样显示（连同 $ 号）。
+// 引擎不自带 KaTeX，也不去加载。
 
-// ---- KaTeX 懒加载 ----
-let _katexPromise: Promise<KatexStatic> | null = null;
-export function ensureKatex(): Promise<KatexStatic> {
-  if (_katexPromise) return _katexPromise;
-  _katexPromise = new Promise<KatexStatic>((resolve, reject) => {
-    if (!document.getElementById("__katex_css")) {
-      const link = document.createElement("link");
-      link.id = "__katex_css";
-      link.rel = "stylesheet";
-      link.href = "./src/vendor/katex/katex.min.css";
-      document.head.appendChild(link);
-    }
-    if (window.katex) { resolve(window.katex); return; }
-    const s = document.createElement("script");
-    s.src = "./src/vendor/katex/katex.min.js";
-    s.onload = () => window.katex ? resolve(window.katex) : reject(new Error("KaTeX 没挂上 window"));
-    s.onerror = () => reject(new Error("KaTeX 加载失败"));
-    document.head.appendChild(s);
-  });
-  return _katexPromise;
-}
+import type { TextStroke, TextPlaceRect, ToolState, KatexLike, WhiteboardNotice } from "./types.js";
+import type { Board } from "./board.js";
+import type { Edits } from "./edits.js";
 
 // ---- source 解析 (text + $..$ + $$..$$) ----
 // 简单状态机：先看 $$，再看 $。未闭合的 $ 当字面量。
@@ -69,51 +51,51 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (ch) => map[ch]);
 }
 
-export function renderHtml(source: string): string {
+// katex 没有（宿主没交）→ 整段按源文本显示。
+export function renderHtml(source: string, katex: KatexLike | null): string {
+  if (!katex) return escapeHtml(source);
   const parts = parseSource(source);
   return parts.map((p) => {
     if (p.mode === "text") return escapeHtml(p.text);
     const display = p.mode === "math-display";
     try {
-      return window.katex!.renderToString(p.text, { displayMode: display, throwOnError: false });
+      return katex.renderToString(p.text, { displayMode: display, throwOnError: false });
     } catch {
-      return `<span class="text-stroke-err">${escapeHtml(p.text)}</span>`;
+      return `<span class="wb-text-stroke-err">${escapeHtml(p.text)}</span>`;
     }
   }).join("");
 }
 
 // ---- Manager ----
-interface TextManagerOptions {
-  overlayInner?: HTMLElement;
-  editor?: HTMLTextAreaElement;
-  editorWrap?: HTMLElement;
-  getColor?: () => string;
-  getInkColor?: () => string;
-  onAdd?: (s: Stroke) => void;
-  onDelete?: (s: Stroke) => void;
+export interface TextDeps {
+  state: ToolState;
+  edits: Edits;
+  overlayInner: HTMLElement;
+  editor: HTMLTextAreaElement;
+  editorWrap: HTMLElement;
+  notify: (n: WhiteboardNotice) => void;
 }
 
 export class TextManager {
   board: Board;
+  katex: KatexLike | null = null;
+  private state: ToolState;
+  private edits: Edits;
   overlayInner: HTMLElement;
   editor: HTMLTextAreaElement;
   editorWrap: HTMLElement;
-  getColor: () => string;
-  getInkColor: () => string;
-  onAdd: (s: Stroke) => void;
-  onDelete: (s: Stroke) => void;
+  private notify: (n: WhiteboardNotice) => void;
   editing: { stroke: TextStroke | null; sx: number; sy: number; isNew: boolean } | null;
   elById: Map<number, HTMLElement>;
 
-  constructor(board: Board, opts: TextManagerOptions = {} as TextManagerOptions) {
+  constructor(board: Board, deps: TextDeps) {
     this.board = board;
-    this.overlayInner = opts.overlayInner!;
-    this.editor = opts.editor!;
-    this.editorWrap = opts.editorWrap!;
-    this.getColor = opts.getColor || (() => "ink");
-    this.getInkColor = opts.getInkColor || (() => "#1b1b1b");
-    this.onAdd = opts.onAdd || (() => {});       // 推 undo
-    this.onDelete = opts.onDelete || (() => {}); // 推 undo
+    this.state = deps.state;
+    this.edits = deps.edits;
+    this.overlayInner = deps.overlayInner;
+    this.editor = deps.editor;
+    this.editorWrap = deps.editorWrap;
+    this.notify = deps.notify;
 
     this.editing = null;       // { stroke?, sx, sy, isNew }
     this.elById = new Map();   // stroke.id → DOM 元素
@@ -126,6 +108,15 @@ export class TextManager {
     });
   }
 
+  private _inkColor(): string { return this.board.getThemeColors().ink; }
+
+  // 宿主交来（或收回）KaTeX → 现有的文字块重渲一遍。
+  setKatex(katex: KatexLike | null): void {
+    if (katex === this.katex) return;
+    this.katex = katex;
+    this.renderAll();
+  }
+
   // 把所有 type="text" 笔画渲染到浮层 (boot / theme change / clear 后调)
   renderAll(): void {
     this.overlayInner.innerHTML = "";
@@ -133,10 +124,13 @@ export class TextManager {
     for (const s of this.board.store.all) {
       if (s.type === "text") this._renderStroke(s);
     }
+    // 正开着编辑框的那一块，原地的渲染结果照旧藏着
+    const ed = this.editing?.stroke;
+    if (ed) { const el = this.elById.get(ed.id!); if (el) el.style.visibility = "hidden"; }
   }
 
-  // 对账浮层 DOM 和 board.strokes：擦除 / undo / redo / clearAll 都通过这条路
-  // 收尾 (input.js 不需要知道 text 块的存在)。每帧 render hook 后调，O(n) 但
+  // 对账浮层 DOM 和笔画仓：擦除 / undo / redo / 清空 都通过这条路
+  // 收尾 (输入层不需要知道 text 块的存在)。每帧 render hook 后调，O(n) 但
   // n 通常很小。
   syncOverlay(): void {
     // 删：DOM 里有，但 strokes 里找不到的
@@ -159,9 +153,9 @@ export class TextManager {
 
   _renderStroke(s: TextStroke): void {
     const el = document.createElement("div");
-    el.className = "text-stroke";
+    el.className = "wb-text-stroke";
     el.style.transform = `translate(${s.x}px, ${s.y}px)`;
-    el.style.color = s.color === "ink" ? this.getInkColor() : s.color;
+    el.style.color = s.color === "ink" ? this._inkColor() : s.color;
     // 用户在 editor 里 resize 过 → 固定 width；否则 pre 自然撑开
     if (s.width && s.width > 0) {
       el.style.width = s.width + "px";
@@ -170,9 +164,9 @@ export class TextManager {
     }
     el.dataset.strokeId = String(s.id ?? "");
     try {
-      el.innerHTML = renderHtml(s.source);
+      el.innerHTML = renderHtml(s.source, this.katex);
     } catch (e) {
-      el.innerHTML = `<span class="text-stroke-err">${escapeHtml(s.source)}</span>`;
+      el.innerHTML = `<span class="wb-text-stroke-err">${escapeHtml(s.source)}</span>`;
     }
     this._bindStrokeHandlers(el, s);
     this.overlayInner.appendChild(el);
@@ -222,8 +216,8 @@ export class TextManager {
       pid = null;
       el.classList.remove("dragging");
       if (moved) {
-        // 拖完了，持久化新位置
-        putStrokeWithId(s).catch((err) => console.error("text move save failed", err));
+        // 拖完了，告诉宿主位置变了（不记 undo，v33 起如此）
+        this.edits.touched([s]);
       } else {
         // 没动 = 点击 → 编辑
         this.openEditor(s);
@@ -236,8 +230,8 @@ export class TextManager {
         pid = null;
       }
       el.classList.remove("dragging");
-      // 不撤回位移 (用户体验上拖到哪算哪)；如果有动了，存一下
-      if (moved) putStrokeWithId(s).catch(() => {});
+      // 不撤回位移 (用户体验上拖到哪算哪)；如果有动了，照样通知
+      if (moved) this.edits.touched([s]);
     });
   }
 
@@ -258,7 +252,7 @@ export class TextManager {
 
   // 主题切换 / ink 变色：把所有 color === "ink" 的 text-stroke 重染色
   refreshThemeColors(): void {
-    const ink = this.getInkColor();
+    const ink = this._inkColor();
     for (const [id, el] of this.elById) {
       const s = this.board.store.findById(id);
       if (s && s.color === "ink") el.style.color = ink;
@@ -272,10 +266,9 @@ export class TextManager {
 
   // ---- 编辑流程 ----
 
-  // arg: 已有 stroke 对象 → 编辑；{ sx, sy } 屏幕坐标 → 新建
-  async openEditor(arg: TextStroke | TextPlaceRect): Promise<void> {
-    if (this.editing) await this._commit();   // 之前的先收完整
-    await ensureKatex();                       // 渲染要 KaTeX
+  // arg: 已有 stroke 对象 → 编辑；{ sx, sy } 画板内坐标 → 新建
+  openEditor(arg: TextStroke | TextPlaceRect): void {
+    if (this.editing) this._commit();   // 之前的先收完整
 
     const scale = this.board.viewport.scale;
     let stroke: TextStroke | null = null, sx: number, sy: number, sw = 0, sh = 0;
@@ -299,7 +292,7 @@ export class TextManager {
     this.editor.style.height = sh > 0 ? sh + "px" : "";
     this.editorWrap.style.left = `${sx}px`;
     this.editorWrap.style.top = `${sy}px`;
-    this.editorWrap.classList.remove("hidden");
+    this.editorWrap.hidden = false;
     setTimeout(() => {
       this.editor.focus();
       this.editor.setSelectionRange(this.editor.value.length, this.editor.value.length);
@@ -323,7 +316,7 @@ export class TextManager {
       const el = this.elById.get(session.stroke.id!);
       if (el) el.style.visibility = "";
     }
-    this.editorWrap.classList.add("hidden");
+    this.editorWrap.hidden = true;
   }
 
   _onEditorKey(e: KeyboardEvent): void {
@@ -340,14 +333,14 @@ export class TextManager {
     // Shift+Enter / Ctrl+Enter / Alt+Enter → 换行 (textarea 默认行为)
   }
 
-  async _commit(): Promise<void> {
+  _commit(): void {
     if (!this.editing) return;
     const session = this.editing;
     this.editing = null;                          // claim 立即清 (blur 再触发时早返回)
     const newSource = this.editor.value;          // 不 trim，前后空白让用户排版
     const trimmed = newSource.trim();
 
-    // editor 是屏幕 px；存 stroke.width 是世界 px (跟 x/y/bbox 同坐标系)。
+    // editor 是画板内 px；存 stroke.width 是世界 px (跟 x/y/bbox 同坐标系)。
     // 用户拖小于 min-width + 容差 → 视为没有定宽 (回退到自然 pre 渲染)
     const scale = this.board.viewport.scale || 1;
     const editorW = this.editor.offsetWidth;
@@ -355,7 +348,7 @@ export class TextManager {
     const newWidth = editorW > defaultMinW + 4 ? editorW / scale : 0;   // 4 px 浮点容差
 
     // 隐藏编辑器 + 还原 edit target 的 visibility (≈ _closeEditor 的副作用)
-    this.editorWrap.classList.add("hidden");
+    this.editorWrap.hidden = true;
     if (session.stroke) {
       const el = this.elById.get(session.stroke.id!);
       if (el) el.style.visibility = "";
@@ -368,46 +361,29 @@ export class TextManager {
         type: "text",
         x: wx, y: wy,
         source: newSource,
-        color: this.getColor(),
+        color: this.state.color,
         width: newWidth,
         bbox: [wx, wy, wx, wy],
       };
-      try {
-        await addStroke(stroke);     // 写入 IDB，回填 id
-        this.board.store.add(stroke);
-        this._renderStroke(stroke);
-        this.onAdd(stroke);
-      } catch (err) {
-        console.error("text add failed", err);
-      }
+      this.board.store.add(stroke);        // 进笔画仓，发 id
+      this._renderStroke(stroke);          // 量出 bbox
+      this.edits.recordAdded([stroke]);    // 记 undo + 通知宿主
+      this.notify({ kind: "text-added" });
       return;
     }
 
     const existing = session.stroke!;
     if (!trimmed) {
-      try {
-        await deleteStrokes([existing.id!]);
-        this.board.store.removeByRef(existing);
-        this.removeStrokeFromOverlay(existing.id!);
-        this.onDelete(existing);
-      } catch (err) {
-        console.error("text delete failed", err);
-      }
+      this.edits.erase([existing]);
+      this.removeStrokeFromOverlay(existing.id!);
+      this.notify({ kind: "text-deleted" });
       return;
     }
     if (newSource === existing.source && newWidth === (existing.width || 0)) return;
-    const oldSource = existing.source;
-    const oldWidth = existing.width;
     existing.source = newSource;
     existing.width = newWidth;
-    try {
-      await putStrokeWithId(existing);
-      this.removeStrokeFromOverlay(existing.id!);
-      this._renderStroke(existing);
-    } catch (err) {
-      console.error("text update failed", err);
-      existing.source = oldSource;
-      existing.width = oldWidth;
-    }
+    this.removeStrokeFromOverlay(existing.id!);
+    this._renderStroke(existing);
+    this.edits.touched([existing]);        // 改内容不记 undo（v33 起如此）
   }
 }

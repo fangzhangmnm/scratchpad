@@ -64,19 +64,34 @@ GitHub Pages，纯静态，不需要 build：
 ## 架构
 
 ```
-index.html               全屏 canvas + 浮动顶栏 + 表单 (sheets)
+index.html               全屏外壳的页面：白板容器 + 浮动顶栏 + 表单 (sheets)
 manifest.webmanifest     PWA
 service-worker.js        同源 cache-first，新版 ETag 变发 asset-updated
 icon.svg                 浅米色 + 公式 + 铅笔
 src/
-  app.js                 orchestrator (boot + UI 绑定 + SW + theme)
-  board.js               infinite canvas viewport + 渲染 + grid + hit-test
-  input.js               pointer / wheel / keys + 手势 + 防误触 + undo stack
-  db.js                  IndexedDB (strokes + meta)
-  export.js              PNG / PDF (jspdf 动态 import)
-  styles.css             warm parchment 主题（亮 / 暗）
-  vendor/
-    jspdf.umd.min.js     PDF 导出依赖（仅 PDF 时按需 import）
+  engine/                白板引擎（不碰本机存储、不联网、不在整个页面上挂监听；test/engine-guard.test.mjs 查）
+    index.ts             导出面
+    whiteboard.ts        Whiteboard：对宿主的唯一入口，在宿主给的容器里建自己的 DOM
+    whiteboard.css       引擎自己的样式（宿主链接）
+    board.ts             画布 + viewport + 渲染 + grid + 选区
+    stroke-store.ts      笔画仓（发 id、命中测试、套索）
+    input.ts             指针 / 滚轮 + 手势 + 防误触
+    edits.ts             改文档的唯一一道门（改笔画仓 + 记 undo + 通知宿主）
+    history.ts           undo / redo 栈
+    textbox.ts           文字和公式框（KaTeX 由宿主交，可以不交）
+    types.ts
+  shell/                 全屏外壳（ScratchPad 这个 app）
+    app.ts               启动 + 界面绑定 + 主题 + 把引擎的「变了」落本机库
+    db.ts                IndexedDB (strokes + meta)
+    export.ts            PNG / PDF / 复制 / 分享
+    keyboard.ts          键盘快捷键
+    platform-guards.ts   页面级的手势屏蔽
+    katex-loader.ts      KaTeX 懒加载，拿到交给引擎
+    sw-update.ts         离线壳更新检测 + 强制更新
+  styles.css             外壳的样式：warm parchment 主题（亮 / 暗）
+  vendor/                jspdf / html2canvas / katex（运行时按需注入）
+test/
+  engine-guard.test.mjs  引擎守卫（npm test；scripts/build.sh 也会跑）
 ```
 
 ## 数据
@@ -84,7 +99,7 @@ src/
 IndexedDB `scratchpad` 库：
 
 ```
-strokes (autoIncrement id)
+strokes (keyPath id；id 由引擎发)
   { id, color, width, points: Float32Array[x,y,p,x,y,p,...], bbox: [x0,y0,x1,y1] }
 meta (key/value)
   viewport: { tx, ty, scale, gridMode }

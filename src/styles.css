@@ -1,4 +1,4 @@
-/* ScratchPad — warm parchment day / dark night. 全屏 canvas + 浮动顶栏。 */
+/* ScratchPad 全屏外壳 — warm parchment day / dark night. 全屏白板 + 浮动顶栏。 */
 
 :root {
   --bg: #f6f4ef;
@@ -58,113 +58,21 @@ html, body {
   user-select: none;
   -webkit-touch-callout: none;          /* iOS 长按"拷贝/分享/存图"callout 杀手 (抄 WebPaint v216) */
   -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;           /* UI 外壳去掉双击缩放 + 300ms 延迟 (.board 另置 none) */
+  touch-action: manipulation;           /* UI 外壳去掉双击缩放 + 300ms 延迟 (引擎的画布另置 none) */
 }
 
-.board {
+/* 白板引擎的容器：全屏。引擎自己的样式在 src/engine/whiteboard.css。 */
+.board-host {
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  touch-action: none;
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-  cursor: crosshair;
 }
 
-/* 文本编辑区放行：要能选中/长按弹 callout 粘贴 (body 的 none 在这里翻回来) */
-.text-editor, textarea, input {
+/* 输入框放行：要能选中/长按弹 callout 粘贴 (body 的 none 在这里翻回来) */
+textarea, input {
   -webkit-touch-callout: default;
   -webkit-user-select: text;
   user-select: text;
 }
-
-body[data-tool="hand"] .board { cursor: grab; }
-body[data-panning="1"] .board { cursor: grabbing !important; }
-body[data-tool="eraser"] .board { cursor: cell; }
-body[data-tool="text"] .board { cursor: text; }
-body[data-tool="select"] .board { cursor: crosshair; }
-
-/* ---- 文字 + LaTeX 浮层 ---- */
-.text-overlay {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: 5;                 /* 在 canvas 之上、顶栏之下 */
-}
-.text-overlay-inner {
-  position: absolute;
-  top: 0; left: 0;
-  transform-origin: 0 0;       /* viewport transform 从这施加 */
-}
-.text-stroke {
-  position: absolute;
-  top: 0; left: 0;
-  transform-origin: 0 0;
-  font: 14px/1.5 -apple-system, "Segoe UI", "PingFang SC", sans-serif;
-  /* JS 会在 inline style 上塞 width 字段 (用户在 editor 上 resize 决定的)。
-     没塞 width 时退到 pre 不换行；塞了 width 就 pre-wrap 在那个宽度断行。*/
-  white-space: pre-wrap;
-  word-break: break-word;
-  color: var(--ink);
-  pointer-events: none;
-}
-body[data-tool="text"] .text-stroke {
-  pointer-events: auto;
-  cursor: move;             /* 拖动手柄；空白处点击仍能 fire pointerdown */
-}
-body[data-tool="text"] .text-stroke:hover {
-  outline: 1px dashed var(--accent);
-  outline-offset: 4px;
-}
-.text-stroke.dragging {
-  opacity: 0.7;
-  cursor: grabbing !important;
-}
-.text-stroke .katex { font-size: 1.1em; }
-.text-stroke .katex-display { margin: 0.3em 0; }
-.text-stroke-err {
-  color: var(--danger);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
-.text-editor-wrap {
-  position: fixed;
-  z-index: 30;
-  transform-origin: 0 0;
-}
-.text-editor {
-  display: block;
-  min-width: 80px;             /* 拖出来的框可以很窄；放宽 */
-  min-height: 24px;            /* 一行 */
-  max-width: 80vw;
-  max-height: 70vh;
-  padding: 0;                   /* 关键：编辑器和渲染后的字位置必须一致 */
-  margin: 0;
-  border: 0;
-  font: 14px/1.5 -apple-system, "Segoe UI", "PingFang SC", sans-serif;
-  color: var(--ink);
-  background: var(--bg);
-  outline: 2px dashed var(--accent);    /* outline 不占布局，画在外面 */
-  outline-offset: 0;
-  resize: both;
-  box-shadow: var(--shadow);
-  overflow: auto;
-}
-.text-editor::placeholder { color: var(--ink-soft); font-size: 11px; opacity: 0.7; }
-
-/* 拖动 T 工具时画的虚线框，松手才落 editor */
-.text-draft-rect {
-  position: fixed;
-  border: 2px dashed var(--accent);
-  background: color-mix(in srgb, var(--accent) 6%, transparent);
-  pointer-events: none;
-  z-index: 28;
-}
-.text-draft-rect.hidden { display: none; }
 
 /* Top bar — 浮动毛玻璃 */
 .top-bar {

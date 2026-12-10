@@ -1,7 +1,6 @@
-import { drawStroke } from "./board.js";
-import { renderHtml as renderTextHtml, ensureKatex } from "./textbox.js";
-import type { Board } from "./board.js";
-import type { TextStroke } from "./types.js";
+import { drawStroke, renderHtml as renderTextHtml } from "../engine/index.js";
+import type { Whiteboard, TextStroke, KatexLike } from "../engine/index.js";
+import { ensureKatex } from "./katex-loader.js";
 
 // 导出 PNG / PDF / 复制到剪贴板 / Web Share。
 //
@@ -11,6 +10,13 @@ import type { TextStroke } from "./types.js";
 //   PDF 全部:    2x viewport scale, 封顶 4096px
 //
 // jspdf 走动态 import，本地 vendor。第一次导出 PDF 才加载。
+//
+// 导出住在外壳（宿主）：只读引擎的笔画、视图、主题色，用引擎导出的同一套画法。
+// 没东西可导出时抛 EmptyBoardError，由调用方提示（不弹系统 alert）。
+
+export class EmptyBoardError extends Error {
+  constructor() { super("nothing to export"); this.name = "EmptyBoardError"; }
+}
 
 const PNG_DPI = 1.5;
 const PNG_ALL_PADDING = 32;     // world units
@@ -19,20 +25,18 @@ const PDF_MAX_DIM = 4096;
 
 // ---- 下载入口 ----
 
-export async function exportPngCurrentView(board: Board, fileName = "scratchpad.png"): Promise<void> {
-  const blob = await renderCurrentViewBlob(board);
+export async function exportPngCurrentView(wb: Whiteboard, fileName = "scratchpad.png"): Promise<void> {
+  const blob = await renderCurrentViewBlob(wb);
   triggerDownload(blob, fileName);
 }
 
-export async function exportPngAll(board: Board, fileName = "scratchpad.png"): Promise<void> {
-  const blob = await renderAllBlob(board);
-  if (!blob) { alert("没东西可导出"); return; }
-  triggerDownload(blob, fileName);
+export async function exportPngAll(wb: Whiteboard, fileName = "scratchpad.png"): Promise<void> {
+  triggerDownload(await renderAllBlob(wb), fileName);
 }
 
-export async function exportPdfAll(board: Board, fileName = "scratchpad.pdf"): Promise<void> {
-  const bb = board.computeBoundingBox();
-  if (!bb) { alert("没东西可导出"); return; }
+export async function exportPdfAll(wb: Whiteboard, fileName = "scratchpad.pdf"): Promise<void> {
+  const bb = wb.boundingBox();
+  if (!bb) throw new EmptyBoardError();
   const pad = PNG_ALL_PADDING;
   const worldW = (bb.x1 - bb.x0) + pad * 2;
   const worldH = (bb.y1 - bb.y0) + pad * 2;
@@ -48,7 +52,7 @@ export async function exportPdfAll(board: Board, fileName = "scratchpad.pdf"): P
   const off = document.createElement("canvas");
   off.width = w; off.height = h;
   const ctx = off.getContext("2d", { alpha: false })!;
-  await renderOffscreen(board, ctx, {
+  await renderOffscreen(wb, ctx, {
     width: w, height: h,
     tx: (-bb.x0 + pad) * pxPerUnit,
     ty: (-bb.y0 + pad) * pxPerUnit,
@@ -69,16 +73,8 @@ export async function exportPdfAll(board: Board, fileName = "scratchpad.pdf"): P
 
 // ---- 复制 PNG 到剪贴板 ----
 
-export async function copyPngCurrentView(board: Board): Promise<void> {
-  const blob = await renderCurrentViewBlob(board);
-  await navigator.clipboard.write([
-    new ClipboardItem({ "image/png": blob }),
-  ]);
-}
-
-export async function copyPngAll(board: Board): Promise<void> {
-  const blob = await renderAllBlob(board);
-  if (!blob) throw new Error("空");
+export async function copyPngCurrentView(wb: Whiteboard): Promise<void> {
+  const blob = await renderCurrentViewBlob(wb);
   await navigator.clipboard.write([
     new ClipboardItem({ "image/png": blob }),
   ]);
@@ -95,45 +91,37 @@ export function isShareSupported(): boolean {
   } catch { return false; }
 }
 
-export async function sharePngAll(board: Board, fileName = "scratchpad.png"): Promise<void> {
-  const blob = await renderAllBlob(board);
-  if (!blob) throw new Error("空");
-  const file = new File([blob], fileName, { type: "image/png" });
-  await navigator.share({ files: [file], title: "ScratchPad" });
-}
-
-export async function sharePngCurrentView(board: Board, fileName = "scratchpad.png"): Promise<void> {
-  const blob = await renderCurrentViewBlob(board);
+export async function sharePngAll(wb: Whiteboard, fileName = "scratchpad.png"): Promise<void> {
+  const blob = await renderAllBlob(wb);
   const file = new File([blob], fileName, { type: "image/png" });
   await navigator.share({ files: [file], title: "ScratchPad" });
 }
 
 // ---- 内部：blob 渲染 ----
 
-async function renderCurrentViewBlob(board: Board): Promise<Blob> {
-  const w = board.canvas.clientWidth;
-  const h = board.canvas.clientHeight;
+async function renderCurrentViewBlob(wb: Whiteboard): Promise<Blob> {
+  const { width: w, height: h } = wb.viewSize;
   const off = document.createElement("canvas");
   off.width = Math.round(w * PNG_DPI);
   off.height = Math.round(h * PNG_DPI);
   const ctx = off.getContext("2d", { alpha: false })!;
-  await renderOffscreen(board, ctx, {
+  await renderOffscreen(wb, ctx, {
     width: off.width,
     height: off.height,
-    tx: board.viewport.tx * PNG_DPI,
-    ty: board.viewport.ty * PNG_DPI,
-    scale: board.viewport.scale * PNG_DPI,
+    tx: wb.viewport.tx * PNG_DPI,
+    ty: wb.viewport.ty * PNG_DPI,
+    scale: wb.viewport.scale * PNG_DPI,
   });
   return toBlob(off, "image/png");
 }
 
-async function renderAllBlob(board: Board): Promise<Blob | null> {
-  const bb = board.computeBoundingBox();
-  if (!bb) return null;
+async function renderAllBlob(wb: Whiteboard): Promise<Blob> {
+  const bb = wb.boundingBox();
+  if (!bb) throw new EmptyBoardError();
   const pad = PNG_ALL_PADDING;
   const worldW = (bb.x1 - bb.x0) + pad * 2;
   const worldH = (bb.y1 - bb.y0) + pad * 2;
-  let pxPerUnit = Math.max(1, board.viewport.scale) * 1.5;
+  let pxPerUnit = Math.max(1, wb.viewport.scale) * 1.5;
   if (worldW * pxPerUnit > PNG_ALL_MAX_DIM) pxPerUnit = PNG_ALL_MAX_DIM / worldW;
   if (worldH * pxPerUnit > PNG_ALL_MAX_DIM) pxPerUnit = PNG_ALL_MAX_DIM / worldH;
   const w = Math.round(worldW * pxPerUnit);
@@ -141,7 +129,7 @@ async function renderAllBlob(board: Board): Promise<Blob | null> {
   const off = document.createElement("canvas");
   off.width = w; off.height = h;
   const ctx = off.getContext("2d", { alpha: false })!;
-  await renderOffscreen(board, ctx, {
+  await renderOffscreen(wb, ctx, {
     width: w, height: h,
     tx: (-bb.x0 + pad) * pxPerUnit,
     ty: (-bb.y0 + pad) * pxPerUnit,
@@ -151,29 +139,30 @@ async function renderAllBlob(board: Board): Promise<Blob | null> {
 }
 
 async function renderOffscreen(
-  board: Board,
+  wb: Whiteboard,
   ctx: CanvasRenderingContext2D,
   opts: { width: number; height: number; tx: number; ty: number; scale: number },
 ): Promise<void> {
   const { width, height, tx, ty, scale } = opts;
-  const colors = board.getThemeColors();
+  const colors = wb.getThemeColors();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = colors.bg;
   ctx.fillRect(0, 0, width, height);
   const viewport = { tx, ty, scale };
-  for (const s of board.store.all) {
+  for (const s of wb.strokes) {
     if (s.type === "text") continue;   // 先画手写笔画，文字 / LaTeX 块最后叠上
     drawStroke(ctx, s, viewport, colors.ink);
   }
   // 文字块走 html2canvas → 离屏临时 div → 像素 → drawImage 到导出 canvas
-  const textStrokes = board.store.all.filter((s): s is TextStroke => s.type === "text");
+  const textStrokes = wb.strokes.filter((s): s is TextStroke => s.type === "text");
   if (textStrokes.length) {
     const inkColor = colors.ink;
-    await ensureKatex().catch(() => {});
+    // 引擎手里有 KaTeX 就用它的；没有（这一份里的公式还没渲染过）就现去拿；拿不到 = 照源文本导出
+    const katex: KatexLike | null = wb.katex ?? await ensureKatex().catch(() => null);
     await ensureHtml2Canvas().catch(() => {});
     // 串行而非并行：html2canvas 内部用临时 iframe，并行会互相干扰
     for (const s of textStrokes) {
-      await rasterizeTextStroke(s, ctx, tx, ty, scale, inkColor);
+      await rasterizeTextStroke(s, ctx, tx, ty, scale, inkColor, katex);
     }
   }
 }
@@ -189,15 +178,16 @@ async function rasterizeTextStroke(
   exportTy: number,
   exportScale: number,
   inkColor: string,
+  katex: KatexLike | null,
 ): Promise<void> {
   const html = (() => {
-    try { return renderTextHtml(s.source); }
+    try { return renderTextHtml(s.source, katex); }
     catch { return s.source.replace(/[<>&]/g, ""); }
   })();
   const color = s.color === "ink" ? inkColor : s.color;
   const fontFamily = '-apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif';
 
-  // 离屏临时元素，跟 live .text-stroke 同样的 CSS
+  // 离屏临时元素，跟 live .wb-text-stroke 同样的 CSS
   const wrap = document.createElement("div");
   wrap.style.cssText = "position:absolute;top:-99999px;left:0;pointer-events:none;";
   const target = document.createElement("div");

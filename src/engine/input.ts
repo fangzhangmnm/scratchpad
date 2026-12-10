@@ -8,7 +8,7 @@
 //     2 个 touch 同时按下             → 平移 + pinch 缩放，取消正在画的 stroke
 //     mouse 左键                      → 画
 //     mouse 中键 / 右键               → 平移
-//     按住 space                      → 临时进入 hand (释放回原工具)
+//     宿主置 temporaryPan (空格)      → 临时进入 hand (释放回原工具)
 //   tool = hand:
 //     任何 pointer 拖动               → 平移
 //
@@ -16,12 +16,14 @@
 //     ctrlKey (pinch)                 → 以光标为中心缩放
 //     otherwise                       → 平移 (与浏览器滚动一致)
 //
-// 撤销: 每画完一笔 / 每擦一批 → 推入 undo stack。redo stack 在新动作时清空。
+// 撤销: 每画完一笔 / 每擦一批 → 经 Edits 记 undo。
+//
+// 只在自己那块画布上挂监听；键盘快捷键归宿主（宿主调 Whiteboard 的方法）。
+// 坐标一律是「画板内坐标」（相对画布左上角），见 _local()——引擎不假设自己铺满页面。
 
-import { addStroke, deleteStrokes, putStrokeWithId } from "./db.js";
-import { History } from "./history.js";
-import type { ToolName, Viewport, Stroke, TextPlaceRect } from "./types.js";
+import type { Viewport, Stroke, TextPlaceRect, ToolState, WhiteboardNotice } from "./types.js";
 import type { Board } from "./board.js";
+import type { Edits } from "./edits.js";
 
 type PointerRole =
   | "draw" | "erase" | "pan" | "hold" | "gesture"
@@ -55,16 +57,15 @@ interface PointerRec {
   _lastY?: number;
 }
 
-interface InputOptions {
-  onChange?: () => void;
-  getTool?: () => ToolName;
-  getColor?: () => string;
-  getWidth?: () => number;
-  getPressureEnabled?: () => boolean;
-  getSingleFingerDraw?: () => boolean;
-  onTextPlace?: (rect: TextPlaceRect) => void;
-  onTextDismiss?: () => void;
-  status?: (text: string, persist?: boolean) => void;
+export interface InputDeps {
+  state: ToolState;                 // 工具状态（Whiteboard 拥有，这里只读）
+  edits: Edits;                     // 改文档的唯一一道门
+  root: HTMLElement;                // 引擎根元素：data-panning 挂这里（光标样式用）
+  textDraft: HTMLElement;           // 文字工具拖动时的预览矩形
+  onTextPlace: (rect: TextPlaceRect) => void;
+  onTextDismiss: () => void;
+  onDoubleTap: () => void;          // 屏幕双击（切 笔 / 橡皮 由 Whiteboard 做）
+  notify: (n: WhiteboardNotice) => void;
 }
 
 const ERASER_RADIUS_SCREEN = 14; // 屏幕 px
@@ -112,49 +113,44 @@ const PRESSURE_SMOOTH_ALPHA = 0.4;
 export class InputController {
   board: Board;
   canvas: HTMLCanvasElement;
-  onChange: () => void;
-  getTool: () => ToolName;
-  getColor: () => string;
-  getWidth: () => number;
-  getPressureEnabled: () => boolean;
-  getSingleFingerDraw: () => boolean;
-  onTextPlace: (rect: TextPlaceRect) => void;
-  onTextDismiss: () => void;
-  status: (text: string, persist?: boolean) => void;
+  private state: ToolState;
+  private edits: Edits;
+  private root: HTMLElement;
+  private textDraft: HTMLElement;
+  private onTextPlace: (rect: TextPlaceRect) => void;
+  private onTextDismiss: () => void;
+  private onDoubleTap: () => void;
+  private notify: (n: WhiteboardNotice) => void;
   pointers: Map<number, PointerRec>;
   penEverSeen: boolean;
-  spaceDown: boolean;
   gestureStart: { dist: number; midX: number; midY: number; vp: Viewport } | null;
   _gestureTap: { startTime: number; firstDownTime: number; isTap: boolean; maxCount: number; startPositions: Record<number, { x: number; y: number }> } | null;
   eraseSession: { ids: Set<number>; strokes: Stroke[] } | null;
-  history: History;
   _lastTap: { time: number; x: number; y: number; stroke: Stroke | null } | null;
   _lastPenActivity: number;
   _lassoPts: number[] | null = null;
-  _textDraft: HTMLElement | null = null;
+  // 画布左上角在页面里的位置。落笔 / 滚轮时量一次，这一笔之内沿用。
+  private _ox = 0;
+  private _oy = 0;
 
-  constructor(board: Board, { onChange, getTool, getColor, getWidth, getPressureEnabled, getSingleFingerDraw, onTextPlace, onTextDismiss, status }: InputOptions = {}) {
+  constructor(board: Board, deps: InputDeps) {
     this.board = board;
     this.canvas = board.canvas;
-    this.onChange = onChange || (() => {});
-    this.getTool = getTool || (() => "pen");
-    this.getColor = getColor || (() => "ink");
-    this.getWidth = getWidth || (() => 2.2);
-    this.getPressureEnabled = getPressureEnabled || (() => false);
-    this.getSingleFingerDraw = getSingleFingerDraw || (() => false);
-    this.onTextPlace = onTextPlace || (() => {});
-    this.onTextDismiss = onTextDismiss || (() => {});
-    this.status = status || (() => {});
+    this.state = deps.state;
+    this.edits = deps.edits;
+    this.root = deps.root;
+    this.textDraft = deps.textDraft;
+    this.onTextPlace = deps.onTextPlace;
+    this.onTextDismiss = deps.onTextDismiss;
+    this.onDoubleTap = deps.onDoubleTap;
+    this.notify = deps.notify;
 
     this.pointers = new Map();    // pointerId → {pointerType, role, x, y, pressure, startX, startY}
     this.penEverSeen = false;     // 见过 pen 的设备才启用"手指双击切笔/橡皮"(手指本就恒 pan)
-    this.spaceDown = false;
     this.gestureStart = null;     // {dist, midX, midY, vp:{tx,ty,scale}}
     this._gestureTap = null;      // {startTime, isTap, maxCount, startPositions} — 多指 tap 判定
-    this.eraseSession = null;     // {ids: Set, strokesById: Map<id,stroke>}
+    this.eraseSession = null;     // {ids: Set, strokes}
 
-    this.history = new History();  // [{type:'add'|'erase', strokes: [stroke,...]}]
-    this.history.onChange = () => this._emitHistChange();
     this._lastTap = null;         // {time, x, y, stroke?} — pen 或 touch 都记
     this._lastPenActivity = -Infinity;  // 最近一次笔尖落/移/抬的时刻 (ms)。掌触 tap 门用
 
@@ -179,12 +175,24 @@ export class InputController {
     }, { passive: false });
 
     c.addEventListener("wheel", (e) => this._wheel(e), { passive: false });
+  }
 
-    window.addEventListener("keydown", (e) => this._keydown(e));
-    window.addEventListener("keyup", (e) => this._keyup(e));
+  // 量一次画布在页面里的位置（落笔、滚轮时）。
+  private _measure(): void {
+    const r = this.canvas.getBoundingClientRect();
+    this._ox = r.left;
+    this._oy = r.top;
+  }
+  private _lx(e: { clientX: number }): number { return e.clientX - this._ox; }
+  private _ly(e: { clientY: number }): number { return e.clientY - this._oy; }
+
+  private _setPanning(on: boolean): void {
+    if (on) this.root.dataset.panning = "1";
+    else delete this.root.dataset.panning;
   }
 
   _down(e: PointerEvent): void {
+    this._measure();
     this._purgeStalePointers();
     if (e.pointerType === "pen") {
       this.penEverSeen = true;
@@ -199,8 +207,8 @@ export class InputController {
     }
     this.canvas.setPointerCapture?.(e.pointerId);
 
-    const tool = this.getTool();
-    const x = e.clientX, y = e.clientY;
+    const tool = this.state.tool;
+    const x = this._lx(e), y = this._ly(e);
 
     // pen 正在画 → 进来的 touch 当掌触忽略 (但仍登记 pointers，便于 up 时清理)
     const penDrawing = [...this.pointers.values()].some(
@@ -275,7 +283,6 @@ export class InputController {
         downTime: performance.now(),
       });
       this.canvas.setPointerCapture?.(e.pointerId);
-      this._textDraft = document.getElementById("textDraftRect");
       this._updateTextDraft(x, y, x, y, true);
       e.preventDefault();
       return;
@@ -283,7 +290,7 @@ export class InputController {
 
     // 决定角色
     let role: PointerRole | null = null;
-    if (tool === "hand" || this.spaceDown) {
+    if (tool === "hand" || this.state.temporaryPan) {
       role = "pan";
     } else if (e.pointerType === "mouse") {
       if (e.button === 0) role = tool === "eraser" ? "erase" : "draw";
@@ -298,14 +305,14 @@ export class InputController {
       //   手掌就能在画画时把画布带跑。故单指永不 pan——平移一律两指（第二指到来即升级 gesture）。
       //   hand 工具 / 空格仍可单指 pan（上面已分流，那是显式平移意图）。
       // hold 仍参与双指/三指手势 + 屏幕双击切笔（见 _move / _up）。
-      if (this.getSingleFingerDraw()) {
+      if (this.state.singleFingerDraw) {
         role = tool === "eraser" ? "erase" : "draw";
       } else {
         role = "hold";
       }
     }
 
-    const baseW = this.getWidth();
+    const baseW = this.state.width;
     const rec: PointerRec = {
       pointerType: e.pointerType, role,
       x, y, startX: x, startY: y,
@@ -324,13 +331,13 @@ export class InputController {
 
     if (role === "draw") {
       const { x: wx, y: wy } = this.board.screenToWorld(x, y);
-      const pressure = effectivePressureFor(rec, e, this.getPressureEnabled());
-      this.board.beginStroke(e.pointerId, this.getColor(), this.getWidth(), wx, wy, pressure);
+      const pressure = effectivePressureFor(rec, e, this.state.pressureEnabled);
+      this.board.beginStroke(e.pointerId, this.state.color, this.state.width, wx, wy, pressure);
     } else if (role === "erase") {
       this._beginErase();
       this._doErase(x, y);
     } else if (role === "pan") {
-      document.body.dataset.panning = "1";
+      this._setPanning(true);
     }
     e.preventDefault();
   }
@@ -338,8 +345,9 @@ export class InputController {
   _move(e: PointerEvent): void {
     const rec = this.pointers.get(e.pointerId);
     if (!rec) return;
-    rec.x = e.clientX;
-    rec.y = e.clientY;
+    const ex = this._lx(e), ey = this._ly(e);
+    rec.x = ex;
+    rec.y = ey;
     rec.lastSeen = performance.now();   // ghost 自愈用：心跳，证明这指针还活着
     if (rec.pointerType === "pen") this._lastPenActivity = rec.lastSeen;  // 掌触 tap 门
 
@@ -372,7 +380,7 @@ export class InputController {
     if (rec.role === "lasso") {
       // 追加套索顶点 (世界坐标)。距离门限省点，够平滑即可。
       if (this._lassoPts) {
-        const { x: wx, y: wy } = this.board.screenToWorld(e.clientX, e.clientY);
+        const { x: wx, y: wy } = this.board.screenToWorld(ex, ey);
         const n = this._lassoPts.length;
         const ldx = wx - this._lassoPts[n-2], ldy = wy - this._lassoPts[n-1];
         const minW = 2 / this.board.viewport.scale;   // ~2 屏幕 px
@@ -386,13 +394,13 @@ export class InputController {
     }
 
     if (rec.role === "sel-move") {
-      const dxS = e.clientX - rec.lastX!, dyS = e.clientY - rec.lastY!;
-      rec.lastX = e.clientX; rec.lastY = e.clientY;
+      const dxS = ex - rec.lastX!, dyS = ey - rec.lastY!;
+      rec.lastX = ex; rec.lastY = ey;
       const scale = this.board.viewport.scale;
       const dx = dxS / scale, dy = dyS / scale;
       this.board.translateStrokes(this.board.selection, dx, dy);
       rec.totalDx! += dx; rec.totalDy! += dy;
-      if (Math.hypot(e.clientX - rec.startX!, e.clientY - rec.startY!) > 3) rec.moved = true;
+      if (Math.hypot(ex - rec.startX!, ey - rec.startY!) > 3) rec.moved = true;
       e.preventDefault();
       return;
     }
@@ -401,13 +409,13 @@ export class InputController {
       // 用 coalesced events 拿到所有亚帧采样 + 轻量指数平滑 + 距离门限
       const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : null;
       const list: PointerEvent[] = (events && events.length) ? events : [e];
-      const enabled = this.getPressureEnabled();
+      const enabled = this.state.pressureEnabled;
       for (const ev of list) {
         // **Safari iOS getCoalescedEvents() 跨批次回放过滤** — 详见 docs。
         if (ev.timeStamp <= rec.lastEventTs!) continue;
         rec.lastEventTs = ev.timeStamp;
-        rec.smX! += STROKE_SMOOTH_ALPHA * (ev.clientX - rec.smX!);
-        rec.smY! += STROKE_SMOOTH_ALPHA * (ev.clientY - rec.smY!);
+        rec.smX! += STROKE_SMOOTH_ALPHA * (this._lx(ev) - rec.smX!);
+        rec.smY! += STROKE_SMOOTH_ALPHA * (this._ly(ev) - rec.smY!);
         // 距离门限：相邻样本太近就跳过 (省内存 + 减计算)。粗笔阈值大，细笔阈值小。
         const ddx = rec.smX! - rec.lastAcceptedX!;
         const ddy = rec.smY! - rec.lastAcceptedY!;
@@ -419,26 +427,26 @@ export class InputController {
         this.board.extendStroke(e.pointerId, wx, wy, pressure);
       }
     } else if (rec.role === "erase") {
-      this._doErase(e.clientX, e.clientY);
+      this._doErase(ex, ey);
     } else if (rec.role === "pan") {
       // 触屏 pan 死区：第二指到来前，先落的手指动得够小就先不平移 (防双指 tap 抖动)。
       // 注意死区只挡触屏；鼠标/笔即时平移。死区内仍更新 _lastX/Y 基准，避免 engage 时跳跃。
       if (rec.pointerType === "touch" && !rec._panEngaged) {
-        const ddx = e.clientX - rec.startX!;
-        const ddy = e.clientY - rec.startY!;
+        const ddx = ex - rec.startX!;
+        const ddy = ey - rec.startY!;
         if (ddx * ddx + ddy * ddy < PAN_TOUCH_DEADZONE_SQ) {
-          rec._lastX = e.clientX;
-          rec._lastY = e.clientY;
+          rec._lastX = ex;
+          rec._lastY = ey;
           e.preventDefault();
           return;
         }
         rec._panEngaged = true;
       }
       // 用 movementX/Y 更稳 (pointer capture 时仍然有效)
-      const dx = e.movementX || (e.clientX - (rec._lastX ?? e.clientX));
-      const dy = e.movementY || (e.clientY - (rec._lastY ?? e.clientY));
-      rec._lastX = e.clientX;
-      rec._lastY = e.clientY;
+      const dx = e.movementX || (ex - (rec._lastX ?? ex));
+      const dy = e.movementY || (ey - (rec._lastY ?? ey));
+      rec._lastX = ex;
+      rec._lastY = ey;
       this.board.pan(dx, dy);
     } else if (rec.role === "hold") {
       // 单指惰性：不画不平移（防手掌误触）。只等第二指到来升级成 gesture，或松手判双击切笔。
@@ -450,8 +458,8 @@ export class InputController {
     const rec = this.pointers.get(e.pointerId);
     if (!rec) return;
     this.pointers.delete(e.pointerId);
-    rec.x = e.clientX;
-    rec.y = e.clientY;
+    rec.x = this._lx(e);
+    rec.y = this._ly(e);
     if (rec.pointerType === "pen") this._lastPenActivity = performance.now();  // 掌触 tap 门：从抬笔起算
 
     if (rec.role === "gesture") {
@@ -469,11 +477,11 @@ export class InputController {
           const palmGuard = (now - this._lastPenActivity) < PALM_PEN_GUARD_MS;
           if (tap.isTap && elapsed < GESTURE_TAP_MAX_MS && !palmGuard) {
             if (tap.maxCount === 2) {
-              this.undo();
-              this.status("双指 · 撤销");
+              this.edits.undo();
+              this.notify({ kind: "gesture-undo" });
             } else if (tap.maxCount >= 3) {
-              this.redo();
-              this.status("三指 · 重做");
+              this.edits.redo();
+              this.notify({ kind: "gesture-redo" });
             }
           }
         }
@@ -486,7 +494,7 @@ export class InputController {
     if (rec.role === "text-create") {
       // 收尾：drag 够大 → 把屏幕矩形交给 onTextPlace；
       //       小到几乎是点击 → 默默放弃，同时如果挂着一个空 editor 也一起关掉
-      if (this._textDraft) this._textDraft.classList.add("hidden");
+      this.textDraft.hidden = true;
       const x0 = Math.min(rec.startX!, rec.x);
       const y0 = Math.min(rec.startY!, rec.y);
       const x1 = Math.max(rec.startX!, rec.x);
@@ -532,16 +540,9 @@ export class InputController {
           else if (rec.role === "erase") this.eraseSession = null;
           // hold / pan 角色无 stroke 可撤
           // 撤销上一笔 tap (如果是 draw 留下来的点)
-          if (lt.stroke) {
-            this.board.store.removeByRef(lt.stroke);
-            this.board.requestRender();
-            if (lt.stroke.id != null) deleteStrokes([lt.stroke.id]).catch(() => {});
-            const ui = this.history.undoStack.findIndex((ent) => ent.type === "add" && ent.strokes.includes(lt.stroke!));
-            if (ui >= 0) { this.history.undoStack.splice(ui, 1); this.history.emit(); }
-          }
+          if (lt.stroke) this.edits.forget(lt.stroke);
           this._lastTap = null;
-          window.dispatchEvent(new CustomEvent("sp:doubletap"));
-          this.onChange();
+          this.onDoubleTap();
           return;
         }
         this._lastTap = { time: now, x: rec.startX!, y: rec.startY!, stroke: null };
@@ -557,36 +558,28 @@ export class InputController {
         const s = this.board.endStroke(e.pointerId);
         if (s) {
           if (isTap && this._lastTap) this._lastTap.stroke = s;
-          addStroke(s).then(() => {
-            this.history.record({ type: "add", strokes: [s] });
-            this.onChange();
-          }).catch((err) => {
-            console.error("addStroke failed", err);
-            this.status("保存失败");
-          });
+          this.edits.recordAdded([s]);
         }
       }
     } else if (rec.role === "erase") {
       this._commitErase();
     } else if (rec.role === "pan") {
       if (![...this.pointers.values()].some((p) => p.role === "pan")) {
-        delete document.body.dataset.panning;
+        this._setPanning(false);
       }
     }
   }
 
   // ---- text-create 矩形预览 ----
   _updateTextDraft(x0: number, y0: number, x1: number, y1: number, show: boolean): void {
-    if (!this._textDraft) this._textDraft = document.getElementById("textDraftRect");
-    const el = this._textDraft;
-    if (!el) return;
+    const el = this.textDraft;
     const l = Math.min(x0, x1);
     const t = Math.min(y0, y1);
     el.style.left = l + "px";
     el.style.top = t + "px";
     el.style.width = Math.abs(x1 - x0) + "px";
     el.style.height = Math.abs(y1 - y0) + "px";
-    if (show) el.classList.remove("hidden");
+    if (show) el.hidden = false;
   }
 
   // ---- gesture (2 finger pan + pinch + multi-finger tap) ----
@@ -634,7 +627,7 @@ export class InputController {
       midX, midY,
       vp: { ...this.board.viewport },
     };
-    document.body.dataset.panning = "1";
+    this._setPanning(true);
   }
   _updateGesture(): void {
     const touches = this._gestureTouches();
@@ -656,7 +649,7 @@ export class InputController {
   }
   _endGesture(): void {
     this.gestureStart = null;
-    delete document.body.dataset.panning;
+    this._setPanning(false);
   }
 
   // ---- ghost pointer 自愈 ----
@@ -705,7 +698,7 @@ export class InputController {
     this.pointers.clear();
     this._endGesture();
     this._gestureTap = null;
-    delete document.body.dataset.panning;
+    this.textDraft.hidden = true;
   }
 
   // ---- erase ----
@@ -735,13 +728,7 @@ export class InputController {
     const sess = this.eraseSession;
     this.eraseSession = null;
     if (!sess.strokes.length) return;
-    deleteStrokes([...sess.ids]).then(() => {
-      this.history.record({ type: "erase", strokes: sess.strokes });
-      this.onChange();
-    }).catch((err) => {
-      console.error("deleteStrokes failed", err);
-      this.status("擦除保存失败");
-    });
+    this.edits.recordErased(sess.strokes);
   }
 
   // ---- 套索选区 ----
@@ -753,13 +740,13 @@ export class InputController {
     if (!pts || pts.length < 6) { this.board.clearSelection(); return; }
     const hits = this.board.strokesInPolygon(pts);
     this.board.setSelection(hits);
-    this.status(hits.length ? `已选 ${hits.length} 项` : "空选区");
+    this.notify({ kind: "selected", count: hits.length });
   }
   _abandonLasso(): void {
     this._lassoPts = null;
     this.board.setLasso(null);
   }
-  // 移动选区收尾：持久化每个 moved stroke + 推 move 撤销。没真移动就不记。
+  // 移动选区收尾：记 move 撤销（宿主收到「变了」去存）。没真移动就不记。
   _commitMove(rec: PointerRec): void {
     if (!rec) return;
     const dx = rec.totalDx!, dy = rec.totalDy!;
@@ -768,50 +755,31 @@ export class InputController {
     const strokes = this.board.selection.slice();
     if (!strokes.length) return;
     if (!rec.moved) {
-      // 点击/抖动级位移 (<阈值)：撤回内存里那点漂移，别落库别记 undo (免内存↔DB 不一致)。
+      // 点击/抖动级位移 (<阈值)：撤回那点漂移，不记 undo、不通知宿主。
       this.board.translateStrokes(strokes, -dx, -dy);
       return;
     }
-    for (const s of strokes) putStrokeWithId(s).catch((err) => console.error("move save failed", err));
-    this.history.record({ type: "move", strokes, dx, dy });
-    this.onChange();
+    this.edits.recordMoved(strokes, dx, dy);
   }
   // 删除选区 (键盘 Delete / chip)。复用 erase 撤销类型：undo 会原样插回、文字浮层自动对账。
   deleteSelection(): void {
     const strokes = this.board.selection.slice();
     if (!strokes.length) return;
-    const ids = strokes.map((s) => s.id).filter((x): x is number => x != null);
     this.board.clearSelection();
-    this.board.removeStrokesByIds(ids);
-    deleteStrokes(ids).then(() => {
-      this.history.record({ type: "erase", strokes });
-      this.onChange();
-      this.status(`已删除 ${strokes.length} 项`);
-    }).catch((err) => {
-      console.error("deleteSelection failed", err);
-      this.status("删除失败");
-    });
+    this.edits.erase(strokes);
+    this.notify({ kind: "deleted", count: strokes.length });
   }
 
-  // 复制选区 (子命令排「复制」)。克隆选中 stroke (剥 id) → 偏移一点 → 落库分配新 id → 选中副本。
+  // 复制选区 (子命令排「复制」)。克隆选中 stroke (剥 id) → 偏移一点 → 进笔画仓发新 id → 选中副本。
   // 偏移让副本一眼看出是复制、且能立刻拖走。复用 add 撤销类型：undo 删副本、redo 重插。
   duplicateSelection(): void {
     const src = this.board.selection.slice();
     if (!src.length) return;
-    const off = 24 / this.board.viewport.scale;   // 固定 ~24 屏幕 px 偏移 (与缩放无关)
+    const off = 24 / this.board.viewport.scale;   // 固定 ~24 画板内 px 偏移 (与缩放无关)
     const clones = src.map((s) => cloneStrokeOffset(s, off, off));
-    // 先进 store：手写副本立即上屏；文字副本要等 id 落定后再刷一帧，syncOverlay 才补 DOM 浮层。
-    for (const c of clones) this.board.store.add(c);
+    this.edits.add(clones);                       // 文字副本的浮层由下一帧 syncOverlay 补
     this.board.setSelection(clones);
-    Promise.all(clones.map((c) => addStroke(c))).then(() => {
-      this.board.requestRender();                 // 文字副本此刻才有 id → 下一帧 syncOverlay 补浮层
-      this.history.record({ type: "add", strokes: clones });
-      this.onChange();
-      this.status(`已复制 ${clones.length} 项`);
-    }).catch((err) => {
-      console.error("duplicateSelection failed", err);
-      this.status("复制失败");
-    });
+    this.notify({ kind: "duplicated", count: clones.length });
   }
 
   // ---- wheel ----
@@ -822,122 +790,17 @@ export class InputController {
   // 阈值 80 是经验值 (鼠标 tick 至少 100，触控板单个 event 通常 < 20)。
   _wheel(e: WheelEvent): void {
     e.preventDefault();
+    this._measure();
     if (e.ctrlKey || e.metaKey) {
       const smooth = e.deltaMode === 0 && Math.abs(e.deltaY) < 80;
       const k = smooth ? 0.003 : 0.001;
       const factor = Math.exp(-e.deltaY * k);
-      this.board.zoomAt(e.clientX, e.clientY, factor);
+      this.board.zoomAt(this._lx(e), this._ly(e), factor);
     } else {
       let dx = -e.deltaX, dy = -e.deltaY;
       if (e.shiftKey && dx === 0) { dx = dy; dy = 0; }
       this.board.pan(dx, dy);
     }
-  }
-
-  // ---- keys ----
-  _keydown(e: KeyboardEvent): void {
-    const t = e.target as HTMLElement | null;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
-    if (e.code === "Space" && !this.spaceDown) {
-      this.spaceDown = true;
-      document.body.dataset.spacePan = "1";
-      e.preventDefault();
-      return;
-    }
-    const z = (e.ctrlKey || e.metaKey);
-    if (z && e.code === "KeyZ") {
-      if (e.shiftKey) this.redo(); else this.undo();
-      e.preventDefault();
-      return;
-    }
-    if (z && e.code === "KeyY") {
-      this.redo();
-      e.preventDefault();
-      return;
-    }
-    if ((e.key === "Delete" || e.key === "Backspace") && this.board.selection.length) {
-      this.deleteSelection();
-      e.preventDefault();
-      return;
-    }
-    if (e.key === "Escape" && this.board.selection.length) {
-      this.board.clearSelection();
-      e.preventDefault();
-      return;
-    }
-    if (e.key === "p" || e.key === "P") this._emitTool("pen");
-    else if (e.key === "e" || e.key === "E") this._emitTool("eraser");
-    else if (e.key === "h" || e.key === "H") this._emitTool("hand");
-    else if (e.key === "t" || e.key === "T") this._emitTool("text");
-    else if (e.key === "s" || e.key === "S") this._emitTool("select");
-    else if (e.key === "g" || e.key === "G") this._emitGridCycle();
-    else if (e.key === "0") this.board.resetViewport();
-    else if (e.key === "=" || e.key === "+") this.board.zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1.2);
-    else if (e.key === "-" || e.key === "_") this.board.zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1 / 1.2);
-  }
-  _keyup(e: KeyboardEvent): void {
-    if (e.code === "Space") {
-      this.spaceDown = false;
-      delete document.body.dataset.spacePan;
-    }
-  }
-  _emitTool(tool: ToolName): void { window.dispatchEvent(new CustomEvent("sp:settool", { detail: tool })); }
-  _emitGridCycle(): void { window.dispatchEvent(new CustomEvent("sp:gridcycle")); }
-
-  // ---- undo/redo ----
-  canUndo(): boolean { return this.history.canUndo(); }
-  canRedo(): boolean { return this.history.canRedo(); }
-
-  async undo(): Promise<void> {
-    const e = this.history.takeUndo();
-    if (!e) return;
-    if (e.type === "add") {
-      const ids = e.strokes.map((s) => s.id).filter((x): x is number => x != null);
-      await deleteStrokes(ids).catch(() => {});
-      this.board.removeStrokesByIds(ids);
-    } else if (e.type === "erase") {
-      // 重新插入（用原 id）
-      for (const s of e.strokes) {
-        await putStrokeWithId(s).catch(() => {});
-        this.board.store.add(s);
-      }
-      this.board.requestRender();
-    } else if (e.type === "move") {
-      this.board.translateStrokes(e.strokes, -e.dx, -e.dy);
-      for (const s of e.strokes) putStrokeWithId(s).catch(() => {});
-    }
-    this.history.restoreRedo(e);
-    this.onChange();
-  }
-  async redo(): Promise<void> {
-    const e = this.history.takeRedo();
-    if (!e) return;
-    if (e.type === "add") {
-      for (const s of e.strokes) {
-        await putStrokeWithId(s).catch(() => {});
-        this.board.store.add(s);
-      }
-      this.board.requestRender();
-    } else if (e.type === "erase") {
-      const ids = e.strokes.map((s) => s.id).filter((x): x is number => x != null);
-      await deleteStrokes(ids).catch(() => {});
-      this.board.removeStrokesByIds(ids);
-    } else if (e.type === "move") {
-      this.board.translateStrokes(e.strokes, e.dx, e.dy);
-      for (const s of e.strokes) putStrokeWithId(s).catch(() => {});
-    }
-    this.history.restoreUndo(e);
-    this.onChange();
-  }
-
-  clearHistory(): void {
-    this.history.clear();
-  }
-
-  _emitHistChange(): void {
-    window.dispatchEvent(new CustomEvent("sp:histchange", {
-      detail: { canUndo: this.history.canUndo(), canRedo: this.history.canRedo() },
-    }));
   }
 }
 
@@ -969,7 +832,7 @@ function effectivePressureFor(rec: PointerRec, e: PointerEvent, enabled: boolean
   return rec.smP;
 }
 
-// 深克隆一条 stroke 并整体偏移 (dx,dy 世界坐标)。返回不带 id 的新对象 (IDB 自增分配)。
+// 深克隆一条 stroke 并整体偏移 (dx,dy 世界坐标)。返回不带 id 的新对象 (进笔画仓时发号)。
 // 手写：拷 points (Float32Array，stride 3 = x,y,pressure)，只挪 x/y；文字：拷字段 + 挪 x/y。
 function cloneStrokeOffset(s: Stroke, dx: number, dy: number): Stroke {
   const bb: [number, number, number, number] =

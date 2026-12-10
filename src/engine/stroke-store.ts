@@ -8,16 +8,31 @@ import type { Stroke, InkStroke, WorldBox } from "./types.js";
 export class StrokeStore {
   // 唯一属主：已 commit 的笔画。private —— 外部只能经方法访问（这是本次重构的核心）。
   private strokes: Stroke[] = [];
+  // 条目的 id 由这里发（进 store 时还没有 id 的发一个）。引擎不靠宿主的存储发号。
+  private nextId = 1;
   // 变更钩子：任何增删改后触发（Board 挂它 → requestRender）。
   onChange: (() => void) | null = null;
 
   private _emit(): void { if (this.onChange) this.onChange(); }
 
   // = 旧 Board.setStrokes：map ensureBbox 后整体替换。
-  replace(strokes: Stroke[]): void { this.strokes = strokes.map((s) => ensureBbox(s)); this._emit(); }
+  replace(strokes: Stroke[]): void {
+    this.strokes = strokes.map((s) => ensureBbox(s));
+    let max = 0;
+    for (const s of this.strokes) if (s.id != null && s.id > max) max = s.id;
+    this.nextId = max + 1;
+    for (const s of this.strokes) if (s.id == null) s.id = this.nextId++;
+    this._emit();
+  }
 
   // 追加一条（新 commit 的手写/文字，或 undo/redo 重插）。bbox 已在调用前就绪。
-  add(s: Stroke): void { this.strokes.push(s); this._emit(); }
+  // 没有 id 的在这里发；带着 id 回来的（undo/redo 重插）原样用。
+  add(s: Stroke): void {
+    if (s.id == null) s.id = this.nextId++;
+    else if (s.id >= this.nextId) this.nextId = s.id + 1;
+    this.strokes.push(s);
+    this._emit();
+  }
 
   // = 旧 Board.removeStrokesByIds。
   removeByIds(ids: number[]): void {
@@ -31,7 +46,7 @@ export class StrokeStore {
   removeByRef(ref: Stroke): void { this.strokes = this.strokes.filter((s) => s !== ref); this._emit(); }
 
   // = 旧 Board.translateStrokes 的“数据”部分（就地改 points/x/y + bbox）。
-  // 注意：不在这里回调 onStrokesMoved（那是 app 层文字 DOM 的事，留在 Board.translateStrokes）。
+  // 注意：不在这里回调 onStrokesMoved（那是文字 DOM 的事，留在 Board.translateStrokes）。
   translate(strokes: Stroke[], dx: number, dy: number): void {
     if (!dx && !dy) return;
     for (const s of strokes) {

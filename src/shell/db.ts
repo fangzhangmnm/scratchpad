@@ -3,8 +3,11 @@
 //   meta:    单条配置 (key 'viewport' = {tx,ty,scale,gridMode,theme,...})
 //
 // 阅后即焚 = clearAll() 一键擦库。没有 trash，没有版本。
+//
+// 这是全屏外壳自己的本机存储；白板引擎不知道它。笔画的 id 由引擎发（2026-12-09 起，
+// 之前靠这里的 autoIncrement 发）；库的形状没变，keyPath 还是 'id'，老数据照原样读。
 
-import type { Stroke } from "./types.js";
+import type { Stroke } from "../engine/index.js";
 
 const DB_NAME = "scratchpad";
 const DB_VERSION = 1;
@@ -52,22 +55,8 @@ export async function loadAllStrokes(): Promise<Stroke[]> {
   });
 }
 
-export async function addStroke(stroke: Stroke): Promise<Stroke> {
-  // stroke 形如 {color, width, points: Float32Array}
-  // 写库时 IDB 会分配 id 并写回 stroke.id
-  const t = await tx("strokes", "readwrite");
-  return new Promise((resolve, reject) => {
-    const req = t.objectStore("strokes").add(stroke);
-    req.onsuccess = () => {
-      stroke.id = req.result as number;
-      resolve(stroke);
-    };
-    req.onerror = () => reject(req.error);
-  });
-}
-
-// 直接插入指定 id 的笔画（撤销"擦除"时用）
-export async function putStrokeWithId(stroke: Stroke): Promise<Stroke> {
+// 按 stroke.id 写一条（新加的、改了的、undo 插回来的都走这里）。
+export async function putStroke(stroke: Stroke): Promise<Stroke> {
   const t = await tx("strokes", "readwrite");
   return new Promise((resolve, reject) => {
     const req = t.objectStore("strokes").put(stroke);
@@ -92,8 +81,7 @@ export async function clearAll(): Promise<void> {
   return new Promise((resolve, reject) => {
     t.oncomplete = () => resolve();
     t.onerror = () => reject(t.error);
-    t.objectStore("strokes").clear();
-    // 保留 meta 里非笔画相关的偏好 — 只删 viewport (其实保留也行，反正还是上次的位置)
+    t.objectStore("strokes").clear();   // meta（上次的视图位置、网格）留着
   });
 }
 

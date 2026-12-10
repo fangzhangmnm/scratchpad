@@ -4,7 +4,8 @@
 // bbox = [x0, y0, x1, y1]（世界坐标）。
 export type BBox = [number, number, number, number];
 
-// 屏幕/世界的点。
+// 画板内 / 世界的点。「画板内坐标」= 相对引擎自己那块画布左上角的 CSS px
+// （代码里历史上叫 screen / sx / sy）；引擎不假设自己铺满整个页面。
 export interface Point {
   x: number;
   y: number;
@@ -66,13 +67,13 @@ export interface TextStroke {
 export type Stroke = InkStroke | TextStroke;
 
 // ---- 撤销栈条目 ----
-// input.ts 拥有栈；app.ts / textbox 回调也构造 "add" / "erase" 条目推进去。
+// History 拥有栈；条目只由 Edits（edits.ts）构造和施行。
 export type UndoEntry =
   | { type: "add"; strokes: Stroke[] }
   | { type: "erase"; strokes: Stroke[] }
   | { type: "move"; strokes: Stroke[]; dx: number; dy: number };
 
-// ---- 文字工具落点矩形（屏幕坐标）----
+// ---- 文字工具落点矩形（画板内坐标：相对引擎根元素左上角的 CSS px）----
 // input._up 交给 onTextPlace → TextManager.openEditor 新建 textbox。
 export interface TextPlaceRect {
   sx: number;
@@ -80,3 +81,41 @@ export interface TextPlaceRect {
   sw: number;
   sh: number;
 }
+
+// ---- 引擎对宿主 ----
+
+// 宿主交进来的 KaTeX（可以不交：不交时公式照源文本显示）。引擎不自带、不加载。
+export interface KatexLike {
+  renderToString(tex: string, options?: { displayMode?: boolean; throwOnError?: boolean }): string;
+}
+
+// 纸上的东西变了。宿主拿去存；引擎不知道存到哪。
+//   added   = 新落到纸上的（含 undo 擦除后插回来的）
+//   removed = 从纸上拿掉的
+//   updated = 还在纸上、内容或位置变了的
+export interface DocChange {
+  added: Stroke[];
+  removed: Stroke[];
+  updated: Stroke[];
+}
+
+// 工具状态：宿主经 Whiteboard 的 setter 改，输入层读。
+export interface ToolState {
+  tool: ToolName;
+  color: string;
+  width: number;
+  pressureEnabled: boolean;
+  singleFingerDraw: boolean;
+  temporaryPan: boolean;   // 宿主按住空格这类「临时平移」
+}
+
+// 引擎里发生了一件宿主可能想提示一句的事。引擎不带文案，措辞归宿主。
+export type WhiteboardNotice =
+  | { kind: "gesture-undo" }
+  | { kind: "gesture-redo" }
+  | { kind: "double-tap-tool"; tool: ToolName }
+  | { kind: "selected"; count: number }
+  | { kind: "deleted"; count: number }
+  | { kind: "duplicated"; count: number }
+  | { kind: "text-added" }
+  | { kind: "text-deleted" };

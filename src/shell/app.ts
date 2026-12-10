@@ -1,0 +1,404 @@
+// 全屏外壳的入口：启动序列 + 界面绑定。
+// 白板引擎（src/engine）只经它的导出面用；本机存储、导出、主题、键盘、离线壳都在外壳这边。
+
+import { Whiteboard } from "../engine/index.js";
+import type { DocChange, ToolName, WhiteboardNotice } from "../engine/index.js";
+import { installPlatformGuards } from "./platform-guards.js";
+import { installKeyboard } from "./keyboard.js";
+import { installUpdateFlow, forceUpdate } from "./sw-update.js";
+import { ensureKatex } from "./katex-loader.js";
+import { loadAllStrokes, clearAll, putStroke, deleteStrokes, setMeta, getMeta, debounce } from "./db.js";
+import {
+  exportPngCurrentView, exportPngAll, exportPdfAll,
+  copyPngCurrentView, sharePngAll, isShareSupported, EmptyBoardError,
+} from "./export.js";
+
+const THEMES = ["auto", "day", "night"];
+const THEME_LABEL: Record<string, string> = { auto: "跟随系统", day: "日", night: "夜" };
+
+const els = {
+  boardHost: document.getElementById("board") as HTMLElement,
+  zoomLabel: document.getElementById("zoomLabel") as HTMLElement,
+  statusLabel: document.getElementById("statusLabel") as HTMLElement,
+  versionLabel: document.getElementById("versionLabel") as HTMLElement | null,
+  widthSlider: document.getElementById("widthSlider") as HTMLInputElement,
+  clearBtn: document.getElementById("clearButton") as HTMLElement,
+  pressureBtn: document.getElementById("pressureButton") as HTMLElement,
+  menuBtn: document.getElementById("menuButton") as HTMLElement,
+  appMenu: document.getElementById("appMenu") as HTMLElement,
+  menuVersion: document.getElementById("menuVersion") as HTMLElement,
+  menuGrid: document.getElementById("menuGrid") as HTMLElement,
+  menuFit: document.getElementById("menuFit") as HTMLElement,
+  menuExport: document.getElementById("menuExport") as HTMLElement,
+  menuTheme: document.getElementById("menuTheme") as HTMLElement,
+  menuSingleFinger: document.getElementById("menuSingleFinger") as HTMLElement,
+  menuForceUpdate: document.getElementById("menuForceUpdate") as HTMLElement,
+  toolBtns: [...document.querySelectorAll<HTMLElement>(".tool[data-tool]")],
+  swatches: [...document.querySelectorAll<HTMLElement>(".swatch[data-color]")],
+  exportSheet: document.getElementById("exportSheet") as HTMLElement,
+  shareAllBtn: document.getElementById("shareAllBtn") as HTMLElement,
+  exportBackdrop: document.getElementById("exportBackdrop") as HTMLElement,
+  clearSheet: document.getElementById("clearSheet") as HTMLElement,
+  clearBackdrop: document.getElementById("clearBackdrop") as HTMLElement,
+  updateToast: document.getElementById("updateToast") as HTMLElement,
+  updateReload: document.getElementById("updateToastReload") as HTMLElement,
+  updateDismiss: document.getElementById("updateToastDismiss") as HTMLElement,
+  selBar: document.getElementById("selBar") as HTMLElement,
+  selCopy: document.getElementById("selCopy") as HTMLElement,
+  selDelete: document.getElementById("selDelete") as HTMLElement,
+  selDone: document.getElementById("selDone") as HTMLElement,
+};
+
+// 本机偏好（localStorage；外壳自己的，引擎不知道）
+function readPref(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function writePref(key: string, value: string): void {
+  try { localStorage.setItem(key, value); } catch {}
+}
+
+// ---- 引擎 ----
+
+// 纸上的东西变了 → 落本机库。失败如实说。
+function persist(c: DocChange): void {
+  const removedIds = c.removed.map((s) => s.id).filter((x): x is number => x != null);
+  Promise.all([
+    deleteStrokes(removedIds),
+    ...[...c.added, ...c.updated].map((s) => putStroke(s)),
+  ]).catch((err) => {
+    console.error("persist failed", err);
+    setStatus("保存失败");
+  });
+}
+
+// 视图（平移 / 缩放 / 网格）变了 → 记下来，下次打开回到这里
+const persistView = debounce(() => {
+  setMeta("viewport", { ...wb.viewport, gridMode: wb.gridMode }).catch(() => {});
+}, 300);
+
+// 引擎报的事 → 状态栏的一句话（文案归外壳）
+function noticeText(n: WhiteboardNotice): string {
+  switch (n.kind) {
+    case "gesture-undo": return "双指 · 撤销";
+    case "gesture-redo": return "三指 · 重做";
+    case "double-tap-tool": return `双击 · ${n.tool === "eraser" ? "橡皮" : "笔"}`;
+    case "selected": return n.count ? `已选 ${n.count} 项` : "空选区";
+    case "deleted": return `已删除 ${n.count} 项`;
+    case "duplicated": return `已复制 ${n.count} 项`;
+    case "text-added": return "文字 · 已添加";
+    case "text-deleted": return "文字 · 已删除";
+  }
+}
+
+const wb = new Whiteboard(els.boardHost, {
+  textPlaceholder: "文字 + LaTeX · Enter 提交",
+  onChange: persist,
+  onViewChange: () => { updateZoomLabel(); persistView(); },
+  onToolChange: (t) => reflectTool(t),
+  onSelectionChange: () => refreshSelBar(),
+  onNotice: (n) => setStatus(noticeText(n)),
+});
+wb.pressureEnabled = readPref("scratchpad.pressure") === "1";
+wb.singleFingerDraw = readPref("scratchpad.singleFingerDraw") === "1";  // 默认关：单指惰性(防手掌误触)，平移走两指
+
+// 页面级的尺寸信号归外壳听，再叫引擎重量一次。iOS / iPad PWA：地址栏 / 状态栏推送或键盘弹出会改
+// visualViewport，但不一定触发 window.resize，也不一定动到画布的尺寸（docs/20260529-canvas-resize.md）。
+window.addEventListener("resize", () => wb.resize());
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", () => wb.resize());
+  window.visualViewport.addEventListener("scroll", () => wb.resize());
+}
+
+// KaTeX 是外壳交给引擎的：用到文字时才去拿；拿不到，公式就照源文本显示。
+function provideKatex(): Promise<void> {
+  return ensureKatex().then((k) => wb.setKatex(k)).catch((err) => {
+    console.error(err);
+    setStatus("KaTeX 加载失败");
+  });
+}
+
+// 套索子命令排：仅「选择」工具且有选区时浮出 (顶栏下方 pill)。
+function refreshSelBar(): void {
+  const show = wb.tool === "select" && wb.selectionCount > 0;
+  els.selBar.classList.toggle("hidden", !show);
+}
+
+// 主题
+function readCssColor(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+function applyThemeColorsToBoard(): void {
+  wb.setThemeColors({
+    ink: readCssColor("--ink"),
+    bg: readCssColor("--bg"),
+    line: readCssColor("--line"),
+  });
+}
+
+let theme: string = readPref("scratchpad.theme") || "auto";
+if (!THEMES.includes(theme)) theme = "auto";
+function applyTheme(t: string): void {
+  theme = t;
+  document.documentElement.setAttribute("data-theme", t);
+  writePref("scratchpad.theme", t);
+  els.menuTheme.textContent = `主题：${THEME_LABEL[t]}`;
+  // 等下一帧让 CSS 变量先生效
+  requestAnimationFrame(applyThemeColorsToBoard);
+}
+applyTheme(theme);
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+  if (theme === "auto") requestAnimationFrame(applyThemeColorsToBoard);
+});
+
+// 工具按钮。工具状态在引擎里；这里只管按钮的样子和跟着工具走的外壳动作。
+function setTool(t: ToolName): void { wb.setTool(t); }
+function reflectTool(t: ToolName): void {
+  for (const b of els.toolBtns) b.setAttribute("aria-pressed", b.dataset.tool === t ? "true" : "false");
+  // 切到文字 → 后台懒加载 KaTeX
+  if (t === "text" && !wb.katex) provideKatex();
+  refreshSelBar();
+}
+for (const b of els.toolBtns) {
+  b.addEventListener("click", () => setTool(b.dataset.tool as ToolName));
+}
+reflectTool(wb.tool);
+
+// 颜色 swatch
+function setColor(c: string): void {
+  wb.color = c;
+  for (const s of els.swatches) s.setAttribute("aria-pressed", s.dataset.color === c ? "true" : "false");
+}
+for (const s of els.swatches) {
+  s.addEventListener("click", () => setColor(s.dataset.color as string));
+}
+
+// 笔粗
+els.widthSlider.addEventListener("input", () => {
+  wb.width = parseFloat(els.widthSlider.value);
+});
+wb.width = parseFloat(els.widthSlider.value);
+
+// 压感开关 — 默认关。只影响 *新* 笔画的写入 (off 时 pressure=1)，老笔画不变。
+function applyPressure(on: boolean): void {
+  wb.pressureEnabled = on;
+  els.pressureBtn.setAttribute("aria-pressed", on ? "true" : "false");
+  els.pressureBtn.title = `压感（${on ? "开" : "关"}）`;
+  writePref("scratchpad.pressure", on ? "1" : "0");
+}
+els.pressureBtn.addEventListener("click", () => {
+  applyPressure(!wb.pressureEnabled);
+  setStatus(`压感 · ${wb.pressureEnabled ? "开" : "关"}`);
+});
+applyPressure(wb.pressureEnabled);
+
+// Undo/Redo
+// undo/redo 按钮已移除：撤销/重做走键盘 (Ctrl+Z / Ctrl+Shift+Z) + 双指/三指 tap。
+
+// Grid（菜单项，循环切换；菜单保持打开方便连点）
+function refreshGridLabel(): void {
+  const map: Record<string, string> = { none: "无", dots: "点", squares: "方", lines: "横" };
+  els.menuGrid.textContent = `网格：${map[wb.gridMode]}`;
+}
+function cycleGrid(): void {
+  wb.cycleGridMode();
+  refreshGridLabel();
+  setStatus(`网格 · ${wb.gridMode}`);
+}
+els.menuGrid.addEventListener("click", cycleGrid);
+
+// Fit / reset
+els.menuFit.addEventListener("click", () => {
+  closeMenu();
+  wb.resetViewport();
+  setStatus("回到原点");
+});
+
+// Export sheet
+function openSheet(sheet: HTMLElement, backdrop: HTMLElement): void {
+  backdrop.classList.remove("hidden");
+  sheet.classList.remove("hidden");
+}
+function closeSheet(sheet: HTMLElement, backdrop: HTMLElement): void {
+  backdrop.classList.add("hidden");
+  sheet.classList.add("hidden");
+}
+els.menuExport.addEventListener("click", () => {
+  closeMenu();
+  if (els.shareAllBtn) els.shareAllBtn.hidden = !isShareSupported();
+  openSheet(els.exportSheet, els.exportBackdrop);
+});
+els.exportBackdrop.addEventListener("click", () => closeSheet(els.exportSheet, els.exportBackdrop));
+els.exportSheet.addEventListener("click", async (e) => {
+  const action = (e.target as HTMLElement).closest<HTMLElement>("[data-export]")?.dataset.export;
+  if (!action) return;
+  closeSheet(els.exportSheet, els.exportBackdrop);
+  if (action === "cancel") return;
+  setStatus("导出中…");
+  try {
+    const stamp = stampStr();
+    if (action === "copy-view") {
+      await copyPngCurrentView(wb);
+      setStatus("已复制到剪贴板");
+    } else if (action === "share-all") {
+      await sharePngAll(wb, `scratchpad-${stamp}.png`);
+      setStatus("已分享");
+    } else if (action === "png-view") {
+      await exportPngCurrentView(wb, `scratchpad-${stamp}.png`);
+      setStatus("导出完成");
+    } else if (action === "png-all") {
+      await exportPngAll(wb, `scratchpad-${stamp}.png`);
+      setStatus("导出完成");
+    } else if (action === "pdf-all") {
+      await exportPdfAll(wb, `scratchpad-${stamp}.pdf`);
+      setStatus("导出完成");
+    }
+  } catch (err) {
+    // 用户取消分享 / 复制失败 / 没东西可导出
+    const e2 = err as { name?: string; message?: string } | null;
+    if (e2 && e2.name === "AbortError") {
+      setStatus("已取消");
+    } else if (err instanceof EmptyBoardError) {
+      setStatus("没东西可导出");
+    } else {
+      console.error("export failed", err);
+      setStatus("导出失败");
+    }
+  }
+});
+
+// Clear confirm
+els.clearBtn.addEventListener("click", () => openSheet(els.clearSheet, els.clearBackdrop));
+els.clearBackdrop.addEventListener("click", () => closeSheet(els.clearSheet, els.clearBackdrop));
+els.clearSheet.addEventListener("click", async (e) => {
+  const a = (e.target as HTMLElement).closest<HTMLElement>("[data-clear]")?.dataset.clear;
+  if (!a) return;
+  closeSheet(els.clearSheet, els.clearBackdrop);
+  if (a !== "confirm") return;
+  try {
+    await clearAll();
+  } catch (err) {
+    console.error("clear failed", err);
+    setStatus("清空失败");
+    return;
+  }
+  wb.load([]);                      // 纸、文字浮层、undo 一起清
+  setStatus("已烧掉");
+});
+
+// ☰ 菜单：开关 / 锚定 / 外部点击 / Esc
+function positionMenu(): void {
+  const r = els.menuBtn.getBoundingClientRect();
+  els.appMenu.style.top = (r.bottom + 6) + "px";
+  // 右对齐到按钮右缘，clamp 进视口
+  els.appMenu.style.right = Math.max(8, window.innerWidth - r.right) + "px";
+}
+function openMenu(): void {
+  positionMenu();
+  els.appMenu.classList.remove("hidden");
+  els.menuBtn.setAttribute("aria-expanded", "true");
+}
+function closeMenu(): void {
+  els.appMenu.classList.add("hidden");
+  els.menuBtn.setAttribute("aria-expanded", "false");
+}
+els.menuBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (els.appMenu.classList.contains("hidden")) openMenu(); else closeMenu();
+});
+document.addEventListener("pointerdown", (e) => {
+  if (els.appMenu.classList.contains("hidden")) return;
+  if (els.appMenu.contains(e.target as Node) || els.menuBtn.contains(e.target as Node)) return;
+  closeMenu();
+});
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !els.appMenu.classList.contains("hidden")) closeMenu();
+});
+
+// 主题：菜单里循环切换 (auto→day→night)，菜单保持打开方便连点
+els.menuTheme.addEventListener("click", () => {
+  const i = THEMES.indexOf(theme);
+  const next = THEMES[(i + 1) % THEMES.length];
+  applyTheme(next);
+  setStatus(`主题 · ${THEME_LABEL[next]}`);
+});
+
+// 单指绘画开关（默认关）：开 = 手指作画；关 = 单指惰性(防手掌误触)，平移走两指。菜单保持打开方便切。
+function applySingleFingerDraw(on: boolean): void {
+  wb.singleFingerDraw = on;
+  els.menuSingleFinger.textContent = `单指绘画：${on ? "开" : "关"}`;
+  writePref("scratchpad.singleFingerDraw", on ? "1" : "0");
+}
+els.menuSingleFinger.addEventListener("click", () => {
+  applySingleFingerDraw(!wb.singleFingerDraw);
+  setStatus(`单指绘画 · ${wb.singleFingerDraw ? "开" : "关"}`);
+});
+applySingleFingerDraw(wb.singleFingerDraw);
+
+// 强制更新（清缓存重启）：只清自己的，见 sw-update.ts
+els.menuForceUpdate.addEventListener("click", () => {
+  closeMenu();
+  forceUpdate(setStatus);
+});
+
+// HUD
+function updateZoomLabel(): void {
+  els.zoomLabel.textContent = Math.round(wb.viewport.scale * 100) + "%";
+}
+let statusTimer: ReturnType<typeof setTimeout> | null = null;
+function setStatus(text: string, persist = false): void {
+  els.statusLabel.textContent = text;
+  if (statusTimer) clearTimeout(statusTimer);
+  if (!persist) {
+    statusTimer = setTimeout(() => { els.statusLabel.textContent = "就绪"; }, 1800);
+  }
+}
+
+// 套索子命令排：复制 / 删除 / 完成 (iPad 无键盘的删除入口)
+els.selCopy.addEventListener("click", () => wb.duplicateSelection());
+els.selDelete.addEventListener("click", () => wb.deleteSelection());
+els.selDone.addEventListener("click", () => wb.clearSelection());
+
+// 键盘快捷键
+installKeyboard(wb, { setTool, cycleGrid });
+
+// 全局移动端护栏：防系统抢手势 + 防长按弹奇怪对话框 + 切后台清在途指针
+installPlatformGuards({ onLostPointers: () => wb.cancelAllPointers() });
+
+// 版本水印 + 离线壳更新
+els.menuVersion.textContent = window.SCRATCHPAD_VERSION || "v?";
+installUpdateFlow({
+  toast: els.updateToast,
+  reload: els.updateReload,
+  dismiss: els.updateDismiss,
+  versionLabel: els.versionLabel,
+  setStatus,
+});
+
+// 启动
+(async function boot(): Promise<void> {
+  setStatus("加载中…", true);
+  try {
+    const strokes = await loadAllStrokes();
+    // 有文字块就先把 KaTeX 拿来（拿不到也照常打开，公式按源文本显示）
+    if (strokes.some((s) => s.type === "text")) await provideKatex();
+    wb.load(strokes);
+    const v = await getMeta("viewport").catch(() => null);
+    if (v && typeof v.tx === "number") {
+      wb.setViewport(v.tx, v.ty, v.scale);
+      if (v.gridMode) wb.setGridMode(v.gridMode);
+    }
+    refreshGridLabel();
+    updateZoomLabel();
+    setStatus(strokes.length ? `已加载 ${strokes.length} 笔` : "新草稿");
+  } catch (err) {
+    console.error("boot failed", err);
+    setStatus("加载失败");
+  }
+})();
+
+// 时间戳 (文件名用)
+function stampStr(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}

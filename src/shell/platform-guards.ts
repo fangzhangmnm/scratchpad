@@ -1,4 +1,5 @@
-// platform-guards.js — 全局移动端护栏：防系统抢手势、防长按弹奇怪对话框。
+// platform-guards — 全局移动端护栏：防系统抢手势、防长按弹奇怪对话框。
+// 住在外壳：这些监听挂在整个页面上，引擎不许这么挂。（白板工单第 2 件会把手势屏蔽收进白板自己的范围。）
 // 抄自 WebPaint (v216/v232 血泪)，按 ScratchPad 调整：
 //   - ScratchPad 用"三指 tap = 重做"。这里 preventDefault 只压制系统 touch 默认动作，
 //     pointerdown/up 照常 fire，所以不会破坏三指重做，反而把它从 iPad 系统三指手势

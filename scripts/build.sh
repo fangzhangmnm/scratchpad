@@ -6,7 +6,7 @@
 #   (push 后 GH Actions 把 main 分支的 dist + 源原样部署到 /dev/ 路径；prod 分支 → /)
 #
 # 抄自 sibling canonical（WebPaint/RealHome 的 scripts/build.sh）。ScratchPad 特化：
-#   - ENTRY=./src/app.ts（已全量迁 TS；esbuild 直接吃 .ts、自动 strip 类型。真类型护栏
+#   - ENTRY=./src/shell/app.ts（全屏外壳；白板引擎在 src/engine，被它 import。已全量迁 TS；esbuild 直接吃 .ts、自动 strip 类型。真类型护栏
 #     由下面 tsc --noEmit 门把关——装了 typescript（npm i）就强制过）。version.js /
 #     service-worker.js 仍是 .js（浏览器直接加载，不进 bundle）。
 #   - 无 externals：vendor 库（jspdf / html2canvas / katex）都是运行时注入 <script>（读
@@ -16,7 +16,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-ENTRY="./src/app.ts"
+ENTRY="./src/shell/app.ts"
 OUT_DIR="./dist"
 ESBUILD_VER="0.24.0"
 ESBUILD="./tools/esbuild/esbuild"
@@ -51,6 +51,11 @@ if [ -x "$TSC" ]; then
   echo "[build] 类型检查 tsc --noEmit…"
   "$TSC" --noEmit -p tsconfig.json || { echo "[build] ✗ 类型检查失败，已挡下构建。" >&2; exit 1; }
   echo "[build] ✓ 类型通过"
+fi
+
+# 0½. 引擎守卫：src/engine 不碰本机存储、不联网、不在整个页面上挂监听、不 import 引擎外面的东西。
+if command -v node >/dev/null 2>&1; then
+  node --test test/*.test.mjs || { echo "[build] ✗ 守卫测试失败，已挡下构建。" >&2; exit 1; }
 fi
 
 # 1. esbuild bundle 到临时名
