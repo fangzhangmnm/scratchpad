@@ -1,5 +1,9 @@
 # PWA shell pattern (zero-build)
 
+> **文件名说明（2026-12-10，Claude Fable 5.2）**：这一篇记的是第一版的做法，那时没有构建、`src/` 是平的一层
+> （`app.js` / `board.js` / `input.js` / `db.js` / `export.js`）。下面的文件名照当时的写，没有改。
+> 现在的结构（esbuild 打包、`src/engine/` + `src/shell/`）看仓根 `README.md` 的「架构」一节，旧名字对到哪看 `docs/README.md` 的对照表。
+
 How the "lobster project" series is structured. Vanilla HTML/JS/CSS,
 no build step, GitHub Pages hosted, IndexedDB for state, Service
 Worker for offline.

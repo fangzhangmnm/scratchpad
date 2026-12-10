@@ -1,4 +1,4 @@
-import type { ThemeColors, ToolState, WhiteboardNotice } from "../../types.js";
+import type { ThemeColors, WhiteboardSettings, WhiteboardNotice } from "../../types.js";
 import type { ViewportReader } from "../../view/viewport.js";
 import type { StrokeStore } from "../../document/stroke-store.js";
 import type { Edits } from "../../document/edits.js";
@@ -21,7 +21,7 @@ export interface Tool {
     paint?(ctx: CanvasRenderingContext2D, view: ViewportReader, colors: ThemeColors): void;
 }
 export interface ToolContext {
-    readonly settings: Readonly<ToolState>;
+    readonly settings: Readonly<WhiteboardSettings>;
     readonly view: ViewportReader;
     readonly doc: StrokeStore;
     readonly edits: Edits;

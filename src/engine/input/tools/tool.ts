@@ -4,7 +4,7 @@
 //
 // created 2026-12-10 by Claude Fable 5.2（白板工单第 1½ 件）
 
-import type { ThemeColors, ToolState, WhiteboardNotice } from "../../types.js";
+import type { ThemeColors, WhiteboardSettings, WhiteboardNotice } from "../../types.js";
 import type { ViewportReader } from "../../view/viewport.js";
 import type { StrokeStore } from "../../document/stroke-store.js";
 import type { Edits } from "../../document/edits.js";
@@ -40,7 +40,7 @@ export interface Tool {
 
 // 工具能碰到的全部东西（建工具时交给它）。
 export interface ToolContext {
-  readonly settings: Readonly<ToolState>;   // 颜色、笔粗、压感开关……
+  readonly settings: Readonly<WhiteboardSettings>;   // 颜色、笔粗、压感开关……
   readonly view: ViewportReader;
   // 笔画仓：命中、套索用只读的那一面；边拖边改（橡皮边擦边拿、拖动边拖边挪）直接叫它，
   // 抬手时经 edits 补记。

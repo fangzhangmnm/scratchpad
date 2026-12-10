@@ -130,7 +130,7 @@ from an inline `<script>` that runs **before** the module imports:
     });
   })();
 </script>
-<script type="module" src="./src/app.js"></script>
+<script type="module" src="./dist/scratchpad-<hash>.mjs"></script>
 ```
 
 Must be inline + before the module. If the module load itself throws
@@ -219,20 +219,21 @@ we did not, to keep the boot UI minimal.
 iOS 上画板长按会弹"拷贝/查询/分享/存图"callout，甚至放大镜，打断绘制 / 偷走手势。
 `contextmenu` 在 iOS 几乎从不 fire，光靠 CSS `user-select:none` 也压不住。落地的层：
 
-1. **CSS** (`styles.css`): `html,body` + `.board` 都加 `-webkit-touch-callout:none`；
-   body 加 `touch-action:manipulation`(去双击缩放/300ms 延迟)，`.board` 维持
-   `touch-action:none`。`.text-editor/textarea/input` 翻回 `user-select:text` +
+1. **CSS** (`src/styles.css` + `src/engine/whiteboard.css`): `html,body` + `.wb-canvas` 都加 `-webkit-touch-callout:none`；
+   body 加 `touch-action:manipulation`(去双击缩放/300ms 延迟)，`.wb-canvas` 维持
+   `touch-action:none`。`.wb-text-editor/textarea/input` 翻回 `user-select:text` +
    `callout:default`，否则编辑框选不中、不能长按粘贴。
-2. **canvas 单指 touchstart preventDefault (非 passive)** (`input.js _bind`):
+2. **canvas 单指 touchstart preventDefault (非 passive)** (`src/engine/input/pointers.ts`，`Pointers` 的构造函数):
    唯一可靠的 callout/放大镜杀手。`touches.length===1` 才拦，多指留给手势路由。
    指针事件独立于 touch 默认动作，所以单指绘制不受影响。
-3. **全局护栏** (`platform-guards.js`, capture+非passive): `gesturestart/change/end`
+3. **全局护栏** (`src/engine/input/pointers.ts` 的 `guardSystemGestures`，capture+非passive；引擎对自己的根元素挂一次，
+   外壳 `src/shell/platform-guards.ts` 对整页再调一次): `gesturestart/change/end`
    (iOS 私有双指缩放)、`touchstart>=3 指`(挡 iPad 分屏/Slide Over/系统三指 —— 注意
    三指 redo 走指针事件不受影响)、`dblclick`(系统选词，文本框放行)、`selectstart`
    (画板长按不起选区，文本框放行)。
-4. **ghost pointer 自愈** (`input.js`): iOS 偶尔吞 pointerup，残留鬼指针会和下一个
-   真触点凑成假双指 → 误触发撤销。`_purgeStalePointers()` 在每次 `_down` 清掉 >1500ms
-   没心跳的旧 touch；`cancelAllPointers()` 在 blur / visibilitychange(hidden) 全清。
+4. **ghost pointer 自愈** (`src/engine/input/pointers.ts`): iOS 偶尔吞 pointerup，残留鬼指针会和下一个
+   真触点凑成假双指 → 误触发撤销。`purgeStalePointers()` 在每次 `down` 清掉 >1500ms
+   没心跳的旧 touch；`Whiteboard.cancelAllPointers()` 在 blur / visibilitychange(hidden) 全清。
 
-注：双指撤销 / 三指重做手势本身在此之前就已实现 (input.js，"抄 WebPaint")；
+注：双指撤销 / 三指重做手势本身在此之前就已实现 (现在在 `src/engine/input/pointers.ts`，"抄 WebPaint")；
 本次只补让它在 iPad 上不被系统手势/callout 干扰的硬化。

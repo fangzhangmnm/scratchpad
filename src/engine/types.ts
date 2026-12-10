@@ -22,9 +22,8 @@ export interface ViewTransform {
 // 画的过程中是可 push 的 number[]；endStroke 后转成 Float32Array 省内存。
 export type PointArray = Float32Array | number[];
 
-export type GridMode = "none" | "dots" | "squares" | "lines";
-
-export type ToolName = "pen" | "eraser" | "hand" | "text" | "select";
+export type { GridMode, ToolName, KatexLike, LoadReport, WhiteboardNotice, WhiteboardSettings } from "./host-types.js";
+import type { GridMode, ToolName } from "./host-types.js";
 
 export interface ThemeColors {
   ink: string;
@@ -91,39 +90,3 @@ export interface TextPlaceRect {
   sw: number;
   sh: number;
 }
-
-// ---- 引擎对宿主 ----
-
-// 宿主交进来的 KaTeX（可以不交：不交时公式照源文本显示）。引擎不自带、不加载。
-export interface KatexLike {
-  renderToString(tex: string, options?: { displayMode?: boolean; throwOnError?: boolean }): string;
-}
-
-// load() 的回执。读不了的不在这里——那种直接抛 WhiteboardFormatError。
-export interface LoadReport {
-  // 这包字节是哪一版格式写的。null = 不是从字节读的（load(null) 开一副空白的）。
-  formatVersion: [number, number, number] | null;
-  // 这个引擎不认识、所以没读进来的记录和条目有几个（比这个引擎新的版本写的）。存的时候不会写回去。
-  skipped: number;
-}
-
-// 工具设置：宿主经 Whiteboard 的 setter 改，输入层只读。
-export interface ToolState {
-  tool: ToolName;
-  color: string;
-  width: number;
-  pressureEnabled: boolean;
-  singleFingerDraw: boolean;
-  temporaryPan: boolean;   // 宿主按住空格这类「临时平移」
-}
-
-// 引擎里发生了一件宿主可能想提示一句的事。引擎不带文案，措辞归宿主。
-export type WhiteboardNotice =
-  | { kind: "gesture-undo" }
-  | { kind: "gesture-redo" }
-  | { kind: "double-tap-tool"; tool: ToolName }
-  | { kind: "selected"; count: number }
-  | { kind: "deleted"; count: number }
-  | { kind: "duplicated"; count: number }
-  | { kind: "text-added" }
-  | { kind: "text-deleted" };

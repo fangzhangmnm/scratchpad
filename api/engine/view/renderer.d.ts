@@ -1,7 +1,8 @@
 import type { GridMode, ThemeColors } from "../types.js";
 import type { StrokeReader } from "../document/stroke-store.js";
 import type { Viewport, ViewportReader } from "./viewport.js";
-export declare const GRID_MODES: GridMode[];
+/** 网格的几档，按「换一档」的顺序。 */
+export declare const GRID_MODES: readonly GridMode[];
 export type Painter = (ctx: CanvasRenderingContext2D, view: ViewportReader, colors: ThemeColors) => void;
 export declare class Renderer {
     private canvas;

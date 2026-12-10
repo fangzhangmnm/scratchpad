@@ -32,7 +32,7 @@ if ("serviceWorker" in navigator && !LOCAL_DEV_HOSTS.has(location.hostname)) {
 ```
 
 为什么：用 `<script type="module">` + dynamic `import()` 加载入口模块时，模块加载
-是异步的 (网络 + 编译 + 依赖图)。等到 app.js 跑起来时 `load` event 经常已 fire
+是异步的 (网络 + 编译 + 依赖图)。等到入口（`src/shell/app.ts`）跑起来时 `load` event 经常已 fire
 过 → `addEventListener("load", ...)` 永远不触发 → SW 根本没注册。iPad PWA 飞行模
 式找不到服务器；菜单"检测更新"说"SW 未注册"。
 
@@ -105,7 +105,7 @@ setTimeout(doReload, 5000);   // 兜底防 iOS 偶发不 fire controllerchange
 self.SCRATCHPAD_VERSION = "v16-2026-05-28";
 ```
 
-- `index.html` 用 classic `<script src="./src/version.js">`，早于 `<script type="module" src="./src/app.js">`。给 `window.SCRATCHPAD_VERSION`。
+- `index.html` 用 classic `<script src="./src/version.js">`，早于 `<script type="module" src="./dist/scratchpad-<hash>.mjs">`。给 `window.SCRATCHPAD_VERSION`。
 - `service-worker.js` 用 `importScripts("./src/version.js")`。给 SW 的 `CACHE_VERSION`。
 - **SW fetch handler 拦截 `/src/version.js` 请求，合成响应** — 永远返当前 SW 自己的 CACHE_VERSION，不读 cache。保证 page 拿到的版本号 ≡ controller SW 版本，永不漂移。
 

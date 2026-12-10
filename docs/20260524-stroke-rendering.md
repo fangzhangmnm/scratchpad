@@ -140,15 +140,18 @@ unconditionally when off). Renderer is dumb.
 
 ## Shared render path between live + export
 
-The live `Board.render()` and the offscreen `renderOffscreen()` for
-PNG/PDF export both call the **same** `drawStroke(ctx, s, viewport,
-inkColor)`. Don't duplicate the drawing code.
+The live renderer (`src/engine/view/renderer.ts`) and the offscreen
+image for PNG/PDF export (`src/engine/view/image.ts`, reached through
+`Whiteboard.renderImage()`) both call the **same** `drawStroke(ctx, s,
+viewport, inkColor)` in `src/engine/view/draw-stroke.ts`. Don't
+duplicate the drawing code. The snippet below is the first version's
+shape (one flat `src/`), kept for the idea:
 
 ```js
-// board.js
+// board.js  (now src/engine/view/draw-stroke.ts)
 export function drawStroke(ctx, s, viewport, inkColor) { /* … */ }
 
-// export.js
+// export.js  (now src/engine/view/image.ts)
 import { drawStroke } from "./board.js";
 function renderOffscreen(board, ctx, opts) {
   const viewport = { tx: opts.tx, ty: opts.ty, scale: opts.scale };

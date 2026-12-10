@@ -21,6 +21,23 @@ PWA + pointer input + canvas drawing) can use these as priors.
 | [20260524-ios-pwa-quirks.md](20260524-ios-pwa-quirks.md) | apple-touch-icon must be PNG, devtools-less debugging via inline error overlay, Share / Clipboard API |
 | [20260524-export-share-clipboard.md](20260524-export-share-clipboard.md) | PNG / PDF download, `navigator.share`, `navigator.clipboard.write`, jspdf lazy-load |
 
+## 文件名对照（2026-12-10，Claude Fable 5.2）
+
+这些文档大多写在第一版（没有构建、`src/` 一层平铺的 `.js`）。之后迁了 TypeScript、用 esbuild 打包，2026-12-09 起引擎和外壳分开。
+指着现在代码的地方已经改成现在的路径；`pwa-shell-pattern` 和 `service-worker` 两篇讲的就是第一版的样子，文件名照旧。旧名字现在在哪：
+
+| 文档里的旧名字 | 现在 |
+| - | - |
+| `src/app.js` | `src/shell/app.ts`（页面加载的是 `dist/scratchpad-<hash>.mjs`） |
+| `src/board.js` | `src/engine/view/`（`renderer.ts` 画布和网格、`viewport.ts` 视图的数、`draw-stroke.ts` 画一笔、`image.ts` 画成图）+ `src/engine/document/stroke-store.ts`（笔画仓） |
+| `src/input.js` | `src/engine/input/`（`pointers.ts` 指针路由和手势、`tools/` 五个工具、`selection.ts`） |
+| `src/textbox.js` | `src/engine/input/text-editor.ts`（编辑框）+ `src/engine/view/text-layer.ts`（显示） |
+| `src/db.js` | `src/shell/db.ts` |
+| `src/export.js` | `src/shell/export.ts`（把图变成文件）+ `src/engine/view/image.ts`（画图） |
+| `src/platform-guards.js` | `src/shell/platform-guards.ts` + `src/engine/input/pointers.ts` 的 `guardSystemGestures` |
+
+代码流程图（用户动作 → 各层 → 落盘 / 上屏）= `ai-docs/20261210-pipelines.md`。
+
 ## Conventions
 
 When code patterns appear, they're trimmed to the load-bearing parts —

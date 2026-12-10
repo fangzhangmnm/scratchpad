@@ -1,0 +1,15 @@
+{
+  "name": "@internal/whiteboard",
+  "version": "0.0.0",
+  "description": "PWA 家族的白板引擎：手写笔画、文字和公式块、几张无限画布、自己的 undo。只和宿主交换一包字节；不碰本机存储、不联网。源在 ScratchPad 仓的 src/engine/，由 ScratchPad 维护。",
+  "type": "module",
+  "license": "MIT",
+  "files": ["dist", "src", "README.md"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./whiteboard.css": "./dist/whiteboard.css"
+  }
+}

@@ -65,6 +65,14 @@ html, body {
 .board-host {
   position: fixed;
   inset: 0;
+  /* 白板引擎的颜色（它自己的变量名）接到外壳的主题上。换主题之后 app.ts 叫引擎重读一次。 */
+  --wb-ink: var(--ink);
+  --wb-ink-soft: var(--ink-soft);
+  --wb-bg: var(--bg);
+  --wb-line: var(--line);
+  --wb-accent: var(--accent);
+  --wb-danger: var(--danger);
+  --wb-shadow: var(--shadow);
 }
 
 /* 输入框放行：要能选中/长按弹 callout 粘贴 (body 的 none 在这里翻回来) */

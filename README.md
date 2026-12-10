@@ -71,8 +71,11 @@ icon.svg                 浅米色 + 公式 + 铅笔
 src/
   engine/                白板引擎（不碰本机存储、不联网、不在整个页面上挂监听；test/engine-guard.test.mjs 查）
     index.ts             导出面
+    host-types.ts        引擎和宿主之间用到的类型
+    package.json         引擎打成包时的清单（@internal/whiteboard；scripts/engine-pack.sh）
+    README.md            写给宿主的说明
     whiteboard.ts        Whiteboard：对宿主的唯一入口，在宿主给的容器里建自己的 DOM
-    whiteboard.css       引擎自己的样式（宿主链接）
+    whiteboard.css       引擎自己的样式（宿主链接；颜色是 --wb-* 变量）
     types.ts             三层共用的类型
     input/               把指针变成对文档的修改
       pointers.ts        指针路由：这一下归哪个工具；手势 + 防误触
@@ -82,7 +85,8 @@ src/
     view/                把文档画出来
       viewport.ts        平移 / 缩放的数和坐标换算
       renderer.ts        画布 + 网格 + 底图
-      draw-stroke.ts     画一笔（导出也用）
+      draw-stroke.ts     画一笔（屏幕上和画成图都用）
+      image.ts           把翻开的那一张画成图（宿主拿去存 PNG / PDF）
       text-layer.ts      文字和公式的浮层（KaTeX 由宿主交，可以不交）
     document/            纸上的东西
       stroke-store.ts    笔画仓（一副 = 几张，翻开一张；命中测试、套索）
@@ -93,7 +97,7 @@ src/
   shell/                 全屏外壳（ScratchPad 这个 app）
     app.ts               启动 + 界面绑定 + 主题 + 把引擎的「变了」落本机库
     db.ts                IndexedDB（meta：整包字节 + 上次的视图）
-    export.ts            PNG / PDF / 复制 / 分享
+    export.ts            把引擎画的图变成 PNG / PDF / 复制 / 分享
     keyboard.ts          键盘快捷键
     platform-guards.ts   页面级的手势屏蔽
     katex-loader.ts      KaTeX 懒加载，拿到交给引擎

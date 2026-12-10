@@ -14,3 +14,7 @@ dist/scratchpad-tmp.mjs.map
 # Claude Code session 区（worktree / 本地设置），不入库
 .claude/
 journal/
+
+# 白板引擎出货的中间产物和打出来的包（scripts/engine-pack.sh）
+build/
+*.tgz

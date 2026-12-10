@@ -1,7 +1,7 @@
 // 全屏外壳的入口：启动序列 + 界面绑定。
 // 白板引擎（src/engine）只经它的导出面用；本机存储、导出、主题、键盘、离线壳都在外壳这边。
 
-import { Whiteboard, WhiteboardFormatError } from "../engine/index.js";
+import { Whiteboard, WhiteboardFormatError, GRID_MODES } from "../engine/index.js";
 import type { ToolName, WhiteboardNotice } from "../engine/index.js";
 import { installPlatformGuards } from "./platform-guards.js";
 import { installKeyboard } from "./keyboard.js";
@@ -72,7 +72,8 @@ window.addEventListener("pagehide", () => persist.flush());
 
 // 视图（平移 / 缩放 / 网格）变了 → 记下来，下次打开回到这里
 const persistView = debounce(() => {
-  setMeta("viewport", { ...wb.viewport, gridMode: wb.gridMode }).catch(() => {});
+  const { tx, ty, scale, grid } = wb.view;
+  setMeta("viewport", { tx, ty, scale, gridMode: grid }).catch(() => {});
 }, 300);
 
 // 引擎报的事 → 状态栏的一句话（文案归外壳）
@@ -97,8 +98,10 @@ const wb = new Whiteboard(els.boardHost, {
   onSelectionChange: () => refreshSelBar(),
   onNotice: (n) => setStatus(noticeText(n)),
 });
-wb.pressureEnabled = readPref("scratchpad.pressure") === "1";
-wb.singleFingerDraw = readPref("scratchpad.singleFingerDraw") === "1";  // 默认关：单指惰性(防手掌误触)，平移走两指
+wb.configure({
+  pressureEnabled: readPref("scratchpad.pressure") === "1",
+  singleFingerDraw: readPref("scratchpad.singleFingerDraw") === "1",  // 默认关：单指惰性(防手掌误触)，平移走两指
+});
 
 // 页面级的尺寸信号归外壳听，再叫引擎重量一次。iOS / iPad PWA：地址栏 / 状态栏推送或键盘弹出会改
 // visualViewport，但不一定触发 window.resize，也不一定动到画布的尺寸（docs/20260529-canvas-resize.md）。
@@ -109,8 +112,9 @@ if (window.visualViewport) {
 }
 
 // KaTeX 是外壳交给引擎的：用到文字时才去拿；拿不到，公式就照源文本显示。
+let katexProvided = false;
 function provideKatex(): Promise<void> {
-  return ensureKatex().then((k) => wb.setKatex(k)).catch((err) => {
+  return ensureKatex().then((katex) => { wb.provide({ katex }); katexProvided = true; }).catch((err) => {
     console.error(err);
     setStatus("KaTeX 加载失败");
   });
@@ -118,21 +122,13 @@ function provideKatex(): Promise<void> {
 
 // 套索子命令排：仅「选择」工具且有选区时浮出 (顶栏下方 pill)。
 function refreshSelBar(): void {
-  const show = wb.tool === "select" && wb.selectionCount > 0;
+  const show = wb.settings.tool === "select" && wb.selectionCount > 0;
   els.selBar.classList.toggle("hidden", !show);
 }
 
-// 主题
-function readCssColor(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
-function applyThemeColorsToBoard(): void {
-  wb.setThemeColors({
-    ink: readCssColor("--ink"),
-    bg: readCssColor("--bg"),
-    line: readCssColor("--line"),
-  });
-}
+// 主题：白板的颜色是引擎自己的 --wb-* 变量，styles.css 里在 #board 上把它们接到外壳的主题变量；
+// 换了主题叫引擎重读一次。
+function applyThemeColorsToBoard(): void { wb.refreshTheme(); }
 
 let theme: string = readPref("scratchpad.theme") || "auto";
 if (!THEMES.includes(theme)) theme = "auto";
@@ -150,21 +146,21 @@ window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () 
 });
 
 // 工具按钮。工具状态在引擎里；这里只管按钮的样子和跟着工具走的外壳动作。
-function setTool(t: ToolName): void { wb.setTool(t); }
+function setTool(t: ToolName): void { wb.configure({ tool: t }); }
 function reflectTool(t: ToolName): void {
   for (const b of els.toolBtns) b.setAttribute("aria-pressed", b.dataset.tool === t ? "true" : "false");
   // 切到文字 → 后台懒加载 KaTeX
-  if (t === "text" && !wb.katex) provideKatex();
+  if (t === "text" && !katexProvided) provideKatex();
   refreshSelBar();
 }
 for (const b of els.toolBtns) {
   b.addEventListener("click", () => setTool(b.dataset.tool as ToolName));
 }
-reflectTool(wb.tool);
+reflectTool(wb.settings.tool);
 
 // 颜色 swatch
 function setColor(c: string): void {
-  wb.color = c;
+  wb.configure({ color: c });
   for (const s of els.swatches) s.setAttribute("aria-pressed", s.dataset.color === c ? "true" : "false");
 }
 for (const s of els.swatches) {
@@ -173,22 +169,22 @@ for (const s of els.swatches) {
 
 // 笔粗
 els.widthSlider.addEventListener("input", () => {
-  wb.width = parseFloat(els.widthSlider.value);
+  wb.configure({ width: parseFloat(els.widthSlider.value) });
 });
-wb.width = parseFloat(els.widthSlider.value);
+wb.configure({ width: parseFloat(els.widthSlider.value) });
 
 // 压感开关 — 默认关。只影响 *新* 笔画的写入 (off 时 pressure=1)，老笔画不变。
 function applyPressure(on: boolean): void {
-  wb.pressureEnabled = on;
+  wb.configure({ pressureEnabled: on });
   els.pressureBtn.setAttribute("aria-pressed", on ? "true" : "false");
   els.pressureBtn.title = `压感（${on ? "开" : "关"}）`;
   writePref("scratchpad.pressure", on ? "1" : "0");
 }
 els.pressureBtn.addEventListener("click", () => {
-  applyPressure(!wb.pressureEnabled);
-  setStatus(`压感 · ${wb.pressureEnabled ? "开" : "关"}`);
+  applyPressure(!wb.settings.pressureEnabled);
+  setStatus(`压感 · ${wb.settings.pressureEnabled ? "开" : "关"}`);
 });
-applyPressure(wb.pressureEnabled);
+applyPressure(wb.settings.pressureEnabled);
 
 // Undo/Redo
 // undo/redo 按钮已移除：撤销/重做走键盘 (Ctrl+Z / Ctrl+Shift+Z) + 双指/三指 tap。
@@ -196,19 +192,20 @@ applyPressure(wb.pressureEnabled);
 // Grid（菜单项，循环切换；菜单保持打开方便连点）
 function refreshGridLabel(): void {
   const map: Record<string, string> = { none: "无", dots: "点", squares: "方", lines: "横" };
-  els.menuGrid.textContent = `网格：${map[wb.gridMode]}`;
+  els.menuGrid.textContent = `网格：${map[wb.view.grid]}`;
 }
 function cycleGrid(): void {
-  wb.cycleGridMode();
+  const next = GRID_MODES[(GRID_MODES.indexOf(wb.view.grid) + 1) % GRID_MODES.length];
+  wb.setView({ grid: next });
   refreshGridLabel();
-  setStatus(`网格 · ${wb.gridMode}`);
+  setStatus(`网格 · ${next}`);
 }
 els.menuGrid.addEventListener("click", cycleGrid);
 
 // Fit / reset
 els.menuFit.addEventListener("click", () => {
   closeMenu();
-  wb.resetViewport();
+  wb.resetView();
   setStatus("回到原点");
 });
 
@@ -235,22 +232,24 @@ els.exportSheet.addEventListener("click", async (e) => {
   setStatus("导出中…");
   try {
     const stamp = stampStr();
+    let done = "", skipped = 0;       // skipped = 没画上去的文字块
     if (action === "copy-view") {
-      await copyPngCurrentView(wb);
-      setStatus("已复制到剪贴板");
+      skipped = await copyPngCurrentView(wb);
+      done = "已复制到剪贴板";
     } else if (action === "share-all") {
-      await sharePngAll(wb, `scratchpad-${stamp}.png`);
-      setStatus("已分享");
+      skipped = await sharePngAll(wb, `scratchpad-${stamp}.png`);
+      done = "已分享";
     } else if (action === "png-view") {
-      await exportPngCurrentView(wb, `scratchpad-${stamp}.png`);
-      setStatus("导出完成");
+      skipped = await exportPngCurrentView(wb, `scratchpad-${stamp}.png`);
+      done = "导出完成";
     } else if (action === "png-all") {
-      await exportPngAll(wb, `scratchpad-${stamp}.png`);
-      setStatus("导出完成");
+      skipped = await exportPngAll(wb, `scratchpad-${stamp}.png`);
+      done = "导出完成";
     } else if (action === "pdf-all") {
-      await exportPdfAll(wb, `scratchpad-${stamp}.pdf`);
-      setStatus("导出完成");
+      skipped = await exportPdfAll(wb, `scratchpad-${stamp}.pdf`);
+      done = "导出完成";
     }
+    if (done) setStatus(skipped ? `${done}，有 ${skipped} 块文字没画上` : done, !!skipped);
   } catch (err) {
     // 用户取消分享 / 复制失败 / 没东西可导出
     const e2 = err as { name?: string; message?: string } | null;
@@ -324,15 +323,15 @@ els.menuTheme.addEventListener("click", () => {
 
 // 单指绘画开关（默认关）：开 = 手指作画；关 = 单指惰性(防手掌误触)，平移走两指。菜单保持打开方便切。
 function applySingleFingerDraw(on: boolean): void {
-  wb.singleFingerDraw = on;
+  wb.configure({ singleFingerDraw: on });
   els.menuSingleFinger.textContent = `单指绘画：${on ? "开" : "关"}`;
   writePref("scratchpad.singleFingerDraw", on ? "1" : "0");
 }
 els.menuSingleFinger.addEventListener("click", () => {
-  applySingleFingerDraw(!wb.singleFingerDraw);
-  setStatus(`单指绘画 · ${wb.singleFingerDraw ? "开" : "关"}`);
+  applySingleFingerDraw(!wb.settings.singleFingerDraw);
+  setStatus(`单指绘画 · ${wb.settings.singleFingerDraw ? "开" : "关"}`);
 });
-applySingleFingerDraw(wb.singleFingerDraw);
+applySingleFingerDraw(wb.settings.singleFingerDraw);
 
 // 强制更新（清缓存重启）：只清自己的，见 sw-update.ts
 els.menuForceUpdate.addEventListener("click", () => {
@@ -342,7 +341,7 @@ els.menuForceUpdate.addEventListener("click", () => {
 
 // HUD
 function updateZoomLabel(): void {
-  els.zoomLabel.textContent = Math.round(wb.viewport.scale * 100) + "%";
+  els.zoomLabel.textContent = Math.round(wb.view.scale * 100) + "%";
 }
 let statusTimer: ReturnType<typeof setTimeout> | null = null;
 function setStatus(text: string, persist = false): void {
@@ -391,16 +390,16 @@ installUpdateFlow({
         : "上次的草稿读不出来；从空白开始";
     }
     // 有文字块就把 KaTeX 拿来（拿不到也照常用，公式按源文本显示）
-    if (wb.strokes.some((s) => s.type === "text")) provideKatex();
+    const counts = wb.itemCounts;
+    if (counts.texts) provideKatex();
     const v = await getMeta("viewport").catch(() => null);
     if (v && typeof v.tx === "number") {
-      wb.setViewport(v.tx, v.ty, v.scale);
-      if (v.gridMode) wb.setGridMode(v.gridMode);
+      wb.setView({ tx: v.tx, ty: v.ty, scale: v.scale, grid: v.gridMode || undefined });
     }
     refreshGridLabel();
     updateZoomLabel();
     if (opened) setStatus(opened, true);
-    else setStatus(wb.strokes.length ? `已加载 ${wb.strokes.length} 笔` : "新草稿");
+    else setStatus(counts.strokes + counts.texts ? `已加载 ${counts.strokes + counts.texts} 笔` : "新草稿");
   } catch (err) {
     console.error("boot failed", err);
     setStatus("加载失败");

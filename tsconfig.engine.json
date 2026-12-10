@@ -1,0 +1,13 @@
+{
+  // 白板引擎出货用：只编 src/engine，发射 .js + .d.ts 到 build/whiteboard/dist（scripts/engine-pack.sh 用）。
+  // 平时的类型检查还是 tsconfig.json（整个 src）。
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "rootDir": "src/engine",
+    "outDir": "build/whiteboard/dist"
+  },
+  "include": ["src/engine/**/*.ts"],
+  "exclude": []
+}

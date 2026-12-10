@@ -15,7 +15,8 @@ import type { StrokeReader } from "../document/stroke-store.js";
 import type { Viewport, ViewportReader } from "./viewport.js";
 import { drawStroke } from "./draw-stroke.js";
 
-export const GRID_MODES: GridMode[] = ["none", "dots", "squares", "lines"]; // 4 档循环
+/** 网格的几档，按「换一档」的顺序。 */
+export const GRID_MODES: readonly GridMode[] = ["none", "dots", "squares", "lines"];
 const GRID_SIZE_WORLD = 32; // 一个网格 = 32 world units
 
 // 叠在底图上的一层。ctx 已经设成 CSS px（画板内坐标）；要换算世界坐标用 view。

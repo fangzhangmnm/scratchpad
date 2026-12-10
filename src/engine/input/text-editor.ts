@@ -3,7 +3,7 @@
 //
 // created 2026-12-10 by Claude Fable 5.2（白板工单第 1½ 件：从 textbox.ts 拆出编辑这一半）
 
-import type { TextPlaceRect, TextStroke, ToolState, WhiteboardNotice } from "../types.js";
+import type { TextPlaceRect, TextStroke, WhiteboardSettings, WhiteboardNotice } from "../types.js";
 import type { Edits } from "../document/edits.js";
 import type { ViewportReader } from "../view/viewport.js";
 import { newGuid } from "../document/guid.js";
@@ -11,7 +11,7 @@ import { newGuid } from "../document/guid.js";
 export interface TextEditorDeps {
   editor: HTMLTextAreaElement;
   editorWrap: HTMLElement;
-  settings: Readonly<ToolState>;
+  settings: Readonly<WhiteboardSettings>;
   view: ViewportReader;
   edits: Edits;
   notify: (n: WhiteboardNotice) => void;

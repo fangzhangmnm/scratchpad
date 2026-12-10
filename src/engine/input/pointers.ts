@@ -34,7 +34,7 @@
 // created 2026-12-10 by Claude Fable 5.2（白板工单第 1½ 件：从 input.ts 拆出来；工具各自的事去了 tools/）
 // edited by Claude Opus 5.5 2026-12-10（白板工单第 2 件：手势屏蔽收进白板自己的范围 + 「笔正在写」）
 
-import type { ToolName, ToolState, ViewTransform, WhiteboardNotice } from "../types.js";
+import type { ToolName, WhiteboardSettings, ViewTransform, WhiteboardNotice } from "../types.js";
 import type { Viewport } from "../view/viewport.js";
 import type { PointerSample, Retract, Tool } from "./tools/tool.js";
 
@@ -55,7 +55,7 @@ interface PointerRec {
 }
 
 export interface PointersDeps {
-  settings: Readonly<ToolState>;
+  settings: Readonly<WhiteboardSettings>;
   viewport: Viewport;               // 两指平移缩放、滚轮直接改它
   toolFor(name: ToolName): Tool;
   undo(): void;                     // 双指轻点
@@ -95,11 +95,13 @@ const EDITABLE = (t: EventTarget | null): boolean =>
   ((t as HTMLElement).tagName === "TEXTAREA" || (t as HTMLElement).tagName === "INPUT" ||
     (t as HTMLElement).isContentEditable);
 
-// 系统手势屏蔽：防系统抢手势、防长按弹奇怪的菜单。挂在 scope 上（capture + 非 passive，抢在系统前面），
-// 只管 scope 里面。返回拆掉的函数。抄自 WebPaint (v216/v232)，按 ScratchPad 调整：
-//   - 「三指轻点 = 重做」走指针事件；这里 preventDefault 只压系统 touch 默认动作，pointerdown/up 照常来，
-//     反而把三指从 iPad 系统手势（分屏 / Slide Over / 截图）手里抢回来。
-//   - 文字编辑框要能选中、弹菜单 → 输入框放行。
+/**
+ * 系统手势屏蔽：防系统抢手势、防长按弹奇怪的菜单。挂在 scope 上（capture + 非 passive，抢在系统前面），
+ * 只管 scope 里面。返回拆掉的函数。抄自 WebPaint (v216/v232)，按 ScratchPad 调整：
+ * - 「三指轻点 = 重做」走指针事件；这里 preventDefault 只压系统 touch 默认动作，pointerdown/up 照常来，
+ * 反而把三指从 iPad 系统手势（分屏 / Slide Over / 截图）手里抢回来。
+ * - 文字编辑框要能选中、弹菜单 → 输入框放行。
+ */
 export function guardSystemGestures(scope: EventTarget): () => void {
   const opts: AddEventListenerOptions = { passive: false, capture: true };
   const added: Array<[string, EventListener]> = [];

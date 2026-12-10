@@ -2,6 +2,7 @@
 # ScratchPad 大局图的生成脚本，出一张：20261209-big-picture.svg（现在的样子；读 src/ 里每个文件的真实行数）。
 # 方块的面积 = 行数。重画：python3 ai-docs/20261209-big-picture.gen.py
 # created 2026-12-09 by Claude Fable 5.2
+# edited by Claude Fable 5.2 2026-12-10：白板工单第 4 件（加 view/image.ts、host-types.ts）
 # edited by Claude Fable 5.2 2026-12-10：白板工单第 1½ 件做完，「现状」「设计好的新结构」两张并成一张（旧的两张在 git 历史里）
 import os, datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,7 +59,7 @@ class Svg:
         open(os.path.join(HERE, name), "w", encoding="utf8").write("\n".join(head + self.o + ["</svg>"]) + "\n")
 
 TODAY = datetime.date.today().isoformat()
-SHELL = [("app.ts", "启动 + 界面绑定 + 主题\n把「变了」落本机库"), ("export.ts", "PNG / PDF\n复制 / 分享"), ("sw-update.ts", "离线壳更新"),
+SHELL = [("app.ts", "启动 + 界面绑定 + 主题\n把「变了」落本机库"), ("export.ts", "把引擎画的图变成\nPNG / PDF / 复制 / 分享"), ("sw-update.ts", "离线壳更新"),
          ("db.ts", "本机库"), ("keyboard.ts", ""), ("platform-guards.ts", ""), ("katex-loader.ts", "")]
 def shell_band(s, y):
     items = [(n, L(f"src/shell/{n}"), j, "", False) for n, j in SHELL]
@@ -67,7 +68,7 @@ def shell_band(s, y):
     s.row(items, y + 40, 110, "#b8af9c")
     for xx in (200, 430, 700, 950): s.arrow(xx, y + 172, y + 188)
     return tot
-DOOR_LINE = "外壳进引擎只有这一个入口：给一个容器、读进 / 交出一包字节、听「变了」、翻张、undo、设工具和视图、交 KaTeX。引擎报事件不带文案。"
+DOOR_LINE = "外壳进引擎只有这一个入口：给一个容器、读进 / 交出一包字节、听「变了」、翻张、undo、设工具和视图、交 KaTeX、画成图。引擎报事件不带文案。"
 GUARD = "不碰本机存储、不联网、不在整个页面上挂监听、不引用引擎外面的文件（守卫测试每次构建都查）"
 
 # ---------- 大局图 ----------
@@ -76,12 +77,12 @@ def picture():
     e = lambda n: L(f"src/engine/{n}")
     IN = ["input/pointers.ts", "input/text-editor.ts", "input/selection.ts"]
     TOOLS = ["pen", "lasso", "text", "eraser", "pan", "tool"]
-    VIEW = ["renderer", "text-layer", "draw-stroke", "viewport"]
-    DOC = ["document/stroke-store.ts", "types.ts", "document/edits.ts", "document/format.ts", "document/history.ts", "document/guid.ts"]
+    VIEW = ["renderer", "text-layer", "draw-stroke", "image", "viewport"]
+    DOC = ["document/stroke-store.ts", "types.ts", "host-types.ts", "document/edits.ts", "document/format.ts", "document/history.ts", "document/guid.ts"]
     n_door = e("whiteboard.ts") + e("index.ts")
     n_eng = n_door + sum(e(f) for f in IN + DOC) + sum(e(f"input/tools/{t}.ts") for t in TOOLS) + sum(e(f"view/{v}.ts") for v in VIEW)
     s.text(X0, 40, "ScratchPad 大局图", 22, weight="700")
-    s.text(X0 + 200, 40, f"{TODAY} · 白板工单第 3 件之后（字节格式、多张）· 方块的面积 = 行数", 13, MUTED)
+    s.text(X0 + 200, 40, f"{TODAY} · 白板工单第 4 件之后（引擎出货）· 方块的面积 = 行数", 13, MUTED)
     n_shell = shell_band(s, 58)
     s.door(246, n_door, DOOR_LINE)
     # 引擎的外框
@@ -115,7 +116,8 @@ def picture():
     v = lambda n: e(f"view/{n}.ts")
     x = s.row([("renderer.ts", v("renderer"), "画布、尺寸、网格；画好的笔画留一张底图\n各家「正在进行的东西」叠在底图上", "", False),
                ("text-layer.ts", v("text-layer"), "文字块的浮层：只管显示\nKaTeX 可以没有", "", False),
-               ("draw-stroke.ts", v("draw-stroke"), "画一笔\n（导出也用）", "", False),
+               ("draw-stroke.ts", v("draw-stroke"), "画一笔", "", False),
+               ("image.ts", v("image"), "画成图", "", False),
                ("viewport.ts", v("viewport"), "", "", False)], 684, 84, "#9db8a5", X0 + 8)
     s.text(x + 6, 706, "viewport.ts = 平移 / 缩放的数和", 12, "#4a463f")
     s.text(x + 6, 723, "坐标换算，纯计算，不知道画布", 12, "#4a463f")
@@ -123,7 +125,8 @@ def picture():
     # 文档
     layer(796, 172, "#e7ecf4", "#b9c4d8", "文档 document/", "纸上的东西。谁也不知道：没有 DOM、没有指针、没有画布")
     x = s.row([("stroke-store.ts", e("document/stroke-store.ts"), "笔画仓：一副 = 几张，翻开一张\n命中、套索；变了对听的人说一声", "", False),
-               ("types.ts", e("types.ts"), "三层共用的类型\n（文件在引擎根上）", "", False),
+               ("types.ts", e("types.ts"), "三层共用的类型\n（引擎根上）", "", False),
+               ("host-types.ts", e("host-types.ts"), "对宿主的类型\n（引擎根上）", "", False),
                ("edits.ts", e("document/edits.ts"), "改文档的\n唯一一道门", "", False),
                ("format.ts", e("document/format.ts"), "一副白板的字节格式\n几张 ↔ 一包字节", "", False),
                ("history.ts", e("document/history.ts"), "", "", False),

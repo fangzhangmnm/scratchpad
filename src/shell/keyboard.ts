@@ -13,8 +13,8 @@ export function installKeyboard(
   window.addEventListener("keydown", (e) => {
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
-    if (e.code === "Space" && !wb.temporaryPan) {
-      wb.temporaryPan = true;
+    if (e.code === "Space" && !wb.settings.temporaryPan) {
+      wb.configure({ temporaryPan: true });
       e.preventDefault();
       return;
     }
@@ -42,11 +42,11 @@ export function installKeyboard(
     const tool = TOOL_KEYS[e.key.toLowerCase()];
     if (tool) setTool(tool);
     else if (e.key === "g" || e.key === "G") cycleGrid();
-    else if (e.key === "0") wb.resetViewport();
+    else if (e.key === "0") wb.resetView();
     else if (e.key === "=" || e.key === "+") wb.zoomBy(1.2);
     else if (e.key === "-" || e.key === "_") wb.zoomBy(1 / 1.2);
   });
   window.addEventListener("keyup", (e) => {
-    if (e.code === "Space") wb.temporaryPan = false;
+    if (e.code === "Space") wb.configure({ temporaryPan: false });
   });
 }

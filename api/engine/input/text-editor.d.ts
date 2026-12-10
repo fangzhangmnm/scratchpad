@@ -1,10 +1,10 @@
-import type { TextPlaceRect, TextStroke, ToolState, WhiteboardNotice } from "../types.js";
+import type { TextPlaceRect, TextStroke, WhiteboardSettings, WhiteboardNotice } from "../types.js";
 import type { Edits } from "../document/edits.js";
 import type { ViewportReader } from "../view/viewport.js";
 export interface TextEditorDeps {
     editor: HTMLTextAreaElement;
     editorWrap: HTMLElement;
-    settings: Readonly<ToolState>;
+    settings: Readonly<WhiteboardSettings>;
     view: ViewportReader;
     edits: Edits;
     notify: (n: WhiteboardNotice) => void;

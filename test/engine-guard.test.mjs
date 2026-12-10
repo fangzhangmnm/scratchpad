@@ -83,7 +83,7 @@ test("引擎不 import 引擎外面的东西", () => {
 
 // 引擎里面分三层，只许上面的知道下面的（白板工单第 1½ 件，added by Claude Fable 5.2 2026-12-10）：
 //   input/ 可以 import view/、document/；view/ 可以 import document/；document/ 谁也不 import。
-//   三层都可以 import 根上的 types.ts；谁也不 import 根上的 whiteboard.ts / index.ts（接线的地方知道三层，三层不知道它）。
+//   三层都可以 import 根上的 types.ts、host-types.ts；谁也不 import 根上的 whiteboard.ts / index.ts（接线的地方知道三层，三层不知道它）。
 test("引擎三层：document 不知道 view / input，view 不知道 input，三层都不知道接线的地方", () => {
   const LAYERS = ["document", "view", "input"];           // 从下到上
   const layerOf = (abs) => {
@@ -101,7 +101,7 @@ test("引擎三层：document 不知道 view / input，view 不知道 input，�
       const to = layerOf(target);
       const rel = `${f.slice(ENGINE.length + 1)} import ${spec}`;
       if (!to) {
-        if (!/[\\/]types\.js$/.test(target)) hits.push(`${rel}（根上只许 import types）`);
+        if (!/[\\/](types|host-types)\.js$/.test(target)) hits.push(`${rel}（根上只许 import types / host-types）`);
       } else if (LAYERS.indexOf(to) > LAYERS.indexOf(from)) {
         hits.push(`${rel}（${from} 不许知道 ${to}）`);
       }
