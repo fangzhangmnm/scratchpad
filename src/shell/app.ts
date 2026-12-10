@@ -1,6 +1,7 @@
 // 全屏外壳的入口：启动序列 + 界面绑定。
 // 白板引擎（src/engine）只经它的导出面用；本机存储、导出、主题、键盘、离线壳都在外壳这边。
 
+import { installViewportDiag } from "./viewport-diag.js";
 import { Whiteboard, WhiteboardFormatError, GRID_MODES } from "../engine/index.js";
 import type { ToolName, WhiteboardNotice } from "../engine/index.js";
 import { installPlatformGuards } from "./platform-guards.js";
@@ -27,6 +28,7 @@ const els = {
   menuBtn: document.getElementById("menuButton") as HTMLElement,
   appMenu: document.getElementById("appMenu") as HTMLElement,
   menuVersion: document.getElementById("menuVersion") as HTMLElement,
+  menuViewportDiag: document.getElementById("menuViewportDiag") as HTMLElement,
   menuGrid: document.getElementById("menuGrid") as HTMLElement,
   menuFit: document.getElementById("menuFit") as HTMLElement,
   menuExport: document.getElementById("menuExport") as HTMLElement,
@@ -293,6 +295,7 @@ function positionMenu(): void {
 }
 function openMenu(): void {
   positionMenu();
+  refreshViewportDiag();
   els.appMenu.classList.remove("hidden");
   els.menuBtn.setAttribute("aria-expanded", "true");
 }
@@ -365,6 +368,7 @@ installPlatformGuards({ onLostPointers: () => wb.cancelAllPointers() });
 
 // 版本水印 + 离线壳更新
 els.menuVersion.textContent = window.SCRATCHPAD_VERSION || "v?";
+const refreshViewportDiag = installViewportDiag(els.menuViewportDiag);   // 开发期：iOS 视口调查（ai-docs 见 viewport-diag.ts 头）
 installUpdateFlow({
   toast: els.updateToast,
   reload: els.updateReload,
