@@ -16,6 +16,7 @@
 - 加一种工具 = `input/tools/` 加一个文件（接口在 `tool.ts`），在 `whiteboard.ts` 登记一行；`input/pointers.ts` 不知道任何一个工具里面的事，手势和手掌的规则只在它里面。
 - 渲染留一张底图：文档或视图变了叫 `invalidate()`，只是正在进行的东西变了叫 `requestPaint()`（不重画底图）。
 - 宿主关掉白板时调 `Whiteboard.dispose()`。
+- 系统手势屏蔽（页面缩放、三指、双击选词、长按菜单）引擎只挂在自己的根元素上（`input/pointers.ts` 的 `guardSystemGestures`）；ScratchPad 全屏外壳对自己整页再调一次同一个函数，规则只有一份。「笔正在写」= 落笔到最后一支笔抬起后 600 毫秒，经 `onPenWritingChange` / `penWriting` 报给宿主（2026-12-10，白板工单第 2 件；edited by Claude Opus 5.5）。
 - KaTeX 是可选的，由宿主交给引擎（`setKatex`）；不交时公式照源文本显示。
 - 引擎里的坐标是「画板内坐标」（相对引擎那块画布左上角），不假设自己铺满页面。
 - 引擎不带文案：发生了什么用 `WhiteboardNotice` 报给宿主，措辞归宿主。

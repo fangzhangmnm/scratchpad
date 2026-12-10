@@ -9,6 +9,7 @@ export interface WhiteboardOptions {
     onSelectionChange?: () => void;
     onHistoryChange?: () => void;
     onNotice?: (notice: WhiteboardNotice) => void;
+    onPenWritingChange?: (writing: boolean) => void;
 }
 export declare class Whiteboard {
     readonly root: HTMLElement;
@@ -69,5 +70,6 @@ export declare class Whiteboard {
     get katex(): KatexLike | null;
     setKatex(katex: KatexLike | null): void;
     cancelAllPointers(): void;
+    get penWriting(): boolean;
 }
 export { GRID_MODES };

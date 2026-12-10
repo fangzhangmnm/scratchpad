@@ -10,7 +10,9 @@ export interface PointersDeps {
     onDoubleTap(): void;
     notify(n: WhiteboardNotice): void;
     setPanning(on: boolean): void;
+    setPenWriting(on: boolean): void;
 }
+export declare function guardSystemGestures(scope: EventTarget): () => void;
 export declare class Pointers {
     private canvas;
     private d;
@@ -21,12 +23,19 @@ export declare class Pointers {
     private lastTap;
     private lastPenActivity;
     private hoverTool;
+    private penWriting;
+    private penWritingTimer;
+    private unguard;
     private ox;
     private oy;
     private listeners;
-    constructor(canvas: HTMLCanvasElement, deps: PointersDeps);
+    constructor(canvas: HTMLCanvasElement, scope: HTMLElement, deps: PointersDeps);
     dispose(): void;
     cancelAll(): void;
+    get isPenWriting(): boolean;
+    private beginPenWriting;
+    private penLifted;
+    private endPenWriting;
     clearHover(): void;
     private measure;
     private sample;

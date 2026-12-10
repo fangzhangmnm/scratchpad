@@ -22,10 +22,17 @@
 // 手掌的四层：① 落笔清触点 ② 笔在写时进来的触点不算 ③ 抬笔后一小段时间里的多指轻点不算
 // ④ 多指轻点的时长从最早的触点算。每个常数都是调过手感的。
 //
+// 系统手势屏蔽（页面缩放、三指、双击选词、起选区）只挂在白板自己的根元素上：guardSystemGestures。
+// 宿主想把同样的屏蔽铺到自己整页上（ScratchPad 全屏外壳），调同一个函数、交自己的 document。
+//
+// 「笔正在写」= 笔尖落下到抬笔后 PALM_PEN_GUARD_MS。经 setPenWriting 报给宿主，
+// 宿主拿去在这段时间不认白板外面的触摸（手掌搁在白板外面的东西上）。
+//
 // 键盘快捷键归宿主（宿主调 Whiteboard 的方法）。
 // 坐标一律是「画板内坐标」（相对画布左上角）——引擎不假设自己铺满页面。
 //
 // created 2026-12-10 by Claude Fable 5.2（白板工单第 1½ 件：从 input.ts 拆出来；工具各自的事去了 tools/）
+// edited by Claude Opus 5.5 2026-12-10（白板工单第 2 件：手势屏蔽收进白板自己的范围 + 「笔正在写」）
 
 import type { ToolName, ToolState, ViewTransform, WhiteboardNotice } from "../types.js";
 import type { Viewport } from "../view/viewport.js";
@@ -56,6 +63,7 @@ export interface PointersDeps {
   onDoubleTap(): void;              // 屏幕双击（切 笔 / 橡皮 由 Whiteboard 做）
   notify(n: WhiteboardNotice): void;
   setPanning(on: boolean): void;    // 光标样式
+  setPenWriting(on: boolean): void; // 「笔正在写」变了（只在真变的时候调）
 }
 
 // 屏幕双击 = 切换 笔/橡皮（手指双击；单指现在惰性 hold，双击只在见过 Pencil 的设备上才切工具）。
@@ -78,7 +86,37 @@ const GHOST_POINTER_TIMEOUT_MS = 1500;
 // 就凑成"双指 tap"→ 误 undo。策略：笔尖活动（落/移/抬）后这段时间内的多指 tap 一律
 // 视作掌触 flicker，吞掉不撤销/重做。写字节奏里手掌抖动全落此窗口；真想撤销时笔尖离屏
 // > 此时长再双指 tap 照常生效。只挡 tap，pinch/pan 缩放平移不受影响。
+// 同一个数也是「笔正在写」在抬笔后多撑的时长：白板里不认多指轻点的那段时间，宿主在白板外面也不认触摸。
 const PALM_PEN_GUARD_MS = 600;
+
+// 输入框里放行（文字编辑框要能双击选词、长按弹菜单）
+const EDITABLE = (t: EventTarget | null): boolean =>
+  !!t && typeof (t as HTMLElement).tagName === "string" &&
+  ((t as HTMLElement).tagName === "TEXTAREA" || (t as HTMLElement).tagName === "INPUT" ||
+    (t as HTMLElement).isContentEditable);
+
+// 系统手势屏蔽：防系统抢手势、防长按弹奇怪的菜单。挂在 scope 上（capture + 非 passive，抢在系统前面），
+// 只管 scope 里面。返回拆掉的函数。抄自 WebPaint (v216/v232)，按 ScratchPad 调整：
+//   - 「三指轻点 = 重做」走指针事件；这里 preventDefault 只压系统 touch 默认动作，pointerdown/up 照常来，
+//     反而把三指从 iPad 系统手势（分屏 / Slide Over / 截图）手里抢回来。
+//   - 文字编辑框要能选中、弹菜单 → 输入框放行。
+export function guardSystemGestures(scope: EventTarget): () => void {
+  const opts: AddEventListenerOptions = { passive: false, capture: true };
+  const added: Array<[string, EventListener]> = [];
+  const on = (type: string, fn: EventListener) => { scope.addEventListener(type, fn, opts); added.push([type, fn]); };
+  // iOS Safari 私有的双指缩放事件——不拦会把整页放大错位
+  for (const t of ["gesturestart", "gesturechange", "gestureend"]) on(t, (e) => e.preventDefault());
+  // 三指及以上 touchstart：挡掉 iPad 系统三指手势
+  on("touchstart", (e) => {
+    const touches = (e as TouchEvent).touches;
+    if (touches && touches.length >= 3) e.preventDefault();
+  });
+  // 系统双击：选词 / 拖窗。白板的双击切工具走指针事件，不靠这个。
+  on("dblclick", (e) => { if (!EDITABLE(e.target)) e.preventDefault(); });
+  // 长按不起选区 → 不弹 拷贝 / 查询 / 分享 菜单
+  on("selectstart", (e) => { if (!EDITABLE(e.target)) e.preventDefault(); });
+  return () => { for (const [t, fn] of added) scope.removeEventListener(t, fn, opts); };
+}
 
 export class Pointers {
   private d: PointersDeps;
@@ -94,13 +132,18 @@ export class Pointers {
   private lastTap: { time: number; x: number; y: number; retract: Retract | null } | null = null;
   private lastPenActivity = -Infinity;   // 最近一次笔尖落/移/抬的时刻 (ms)。掌触 tap 门用
   private hoverTool: Tool | null = null;
+  private penWriting = false;
+  private penWritingTimer: ReturnType<typeof setTimeout> | null = null;
+  private unguard: () => void;
   // 画布左上角在页面里的位置。落笔 / 滚轮 / 悬停时量一次，这一笔之内沿用。
   private ox = 0;
   private oy = 0;
   private listeners: Array<[string, EventListener, AddEventListenerOptions | undefined]> = [];
 
-  constructor(private canvas: HTMLCanvasElement, deps: PointersDeps) {
+  // canvas = 指针、滚轮挂在它上面；scope = 白板的根元素，系统手势屏蔽管它里面（画布 + 文字浮层 + 编辑框）
+  constructor(private canvas: HTMLCanvasElement, scope: HTMLElement, deps: PointersDeps) {
     this.d = deps;
+    this.unguard = guardSystemGestures(scope);
     const on = <E extends Event>(type: string, fn: (e: E) => void, opts?: AddEventListenerOptions) => {
       canvas.addEventListener(type, fn as EventListener, opts);
       this.listeners.push([type, fn as EventListener, opts]);
@@ -125,6 +168,7 @@ export class Pointers {
 
   dispose(): void {
     this.cancelAll();
+    this.unguard();
     for (const [type, fn, opts] of this.listeners) this.canvas.removeEventListener(type, fn, opts);
     this.listeners = [];
   }
@@ -137,6 +181,24 @@ export class Pointers {
     this.endGesture();
     this.gestureTap = null;
     this.clearHover();
+    this.endPenWriting();
+  }
+
+  // ---- 笔正在写 ----
+  get isPenWriting(): boolean { return this.penWriting; }
+  private beginPenWriting(): void {
+    if (this.penWritingTimer != null) { clearTimeout(this.penWritingTimer); this.penWritingTimer = null; }
+    if (!this.penWriting) { this.penWriting = true; this.d.setPenWriting(true); }
+  }
+  // 抬笔：还有别的笔尖按着就不算；否则 PALM_PEN_GUARD_MS 之后才算停
+  private penLifted(): void {
+    for (const p of this.pointers.values()) if (p.kind === "pen") return;
+    if (this.penWritingTimer != null) clearTimeout(this.penWritingTimer);
+    this.penWritingTimer = setTimeout(() => this.endPenWriting(), PALM_PEN_GUARD_MS);
+  }
+  private endPenWriting(): void {
+    if (this.penWritingTimer != null) { clearTimeout(this.penWritingTimer); this.penWritingTimer = null; }
+    if (this.penWriting) { this.penWriting = false; this.d.setPenWriting(false); }
   }
 
   // 工具换了：上一个工具的悬停状态收掉。
@@ -200,6 +262,7 @@ export class Pointers {
       // pen 落下立即作废任何挂起的 touch tap：
       // 防止 "手指 tap → pen 短笔 → 手指 tap" 三段误判成 finger 双击
       this.lastTap = null;
+      this.beginPenWriting();
     }
     this.canvas.setPointerCapture?.(e.pointerId);
     e.preventDefault();
@@ -295,7 +358,7 @@ export class Pointers {
     rec.x = s.x;
     rec.y = s.y;
     const now = performance.now();
-    if (rec.kind === "pen") this.lastPenActivity = now;  // 掌触 tap 门：从抬笔起算
+    if (rec.kind === "pen") { this.lastPenActivity = now; this.penLifted(); }  // 掌触 tap 门 / 笔正在写：从抬笔起算
 
     if (rec.role === "gesture") {
       const remaining = this.gestureTouches().length;

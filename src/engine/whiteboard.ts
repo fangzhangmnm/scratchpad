@@ -8,10 +8,13 @@
 //   - 给容器定尺寸和位置；页面上链接 whiteboard.css。
 //   - 存：听 onChange（纸上的东西变了）、onViewChange（平移 / 缩放 / 网格变了），自己决定存哪。
 //   - 读：load(strokes)。
-//   - 键盘快捷键、页面级的手势屏蔽、切后台时调 cancelAllPointers()、
+//   - 键盘快捷键、切后台时调 cancelAllPointers()、
 //     window / visualViewport 尺寸变化时调 resize()。
 //   - 想要公式就 setKatex(katex)，不想要就不交。
 //   - 把白板关掉时调 dispose()。
+//   - 想在笔写字时不认白板外面的触摸（手掌）：听 onPenWritingChange。
+// 系统手势屏蔽（页面缩放、三指、双击选词、长按菜单）引擎只管自己那一块；
+// 宿主想铺满整页就自己对 document 调 guardSystemGestures。
 //
 // 引擎里面分三层，只许上面的知道下面的（守卫测试按目录查）：
 //   input/     把指针变成对文档的修改（指针路由、五个工具、选区、文字编辑框）
@@ -20,6 +23,7 @@
 // 这个文件是接线的地方：建 DOM、把三层连起来、把宿主的调用转给对应的那一层。它知道三层，三层不知道它。
 //
 // created 2026-12-09 by Claude Fable 5.2 · edited by Claude Fable 5.2 2026-12-10（白板工单第 1½ 件：分三层 + dispose）
+// · edited by Claude Opus 5.5 2026-12-10（白板工单第 2 件：手势屏蔽收进自己的根元素 + 「笔正在写」）
 
 import { StrokeStore } from "./document/stroke-store.js";
 import { Edits } from "./document/edits.js";
@@ -50,6 +54,8 @@ export interface WhiteboardOptions {
   onSelectionChange?: () => void;
   onHistoryChange?: () => void;                     // canUndo / canRedo 可能变了
   onNotice?: (notice: WhiteboardNotice) => void;
+  // 「笔正在写」变了：笔尖落下 → true；最后一支笔抬起 600 毫秒后 → false。切后台 / 读进新的一份时立刻 false。
+  onPenWritingChange?: (writing: boolean) => void;
 }
 
 export class Whiteboard {
@@ -148,8 +154,9 @@ export class Whiteboard {
     }
     this.renderer.addPainter((c, v) => this.selection.paint(c, v));
 
-    this.pointers = new Pointers(canvas, {
+    this.pointers = new Pointers(canvas, this.root, {
       settings: this.state, viewport: this.view, notify, setPanning,
+      setPenWriting: (on) => this.opts.onPenWritingChange?.(on),
       toolFor: (name) => tools[name],
       undo: () => this.edits.undo(),
       redo: () => this.edits.redo(),
@@ -283,6 +290,8 @@ export class Whiteboard {
   // ---- 输入 ----
   // 失焦 / 切后台 / 系统打断时宿主调：丢弃所有在途指针，回到干净基线。
   cancelAllPointers(): void { this.pointers.cancelAll(); }
+  // 笔正在写（落笔到抬笔后 600 毫秒）。变化经 onPenWritingChange 报。
+  get penWriting(): boolean { return this.pointers.isPenWriting; }
 }
 
 export { GRID_MODES };
