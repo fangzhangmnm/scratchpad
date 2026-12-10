@@ -141,7 +141,8 @@ export class Whiteboard {
     this.selection = new Selection(this.store, requestPaint);
     this.selection.onChange = () => this.opts.onSelectionChange?.();
     this.editor = new TextEditor({
-      editor: editorEl, editorWrap, settings: this.state, view: this.viewport, edits: this.edits, notify,
+      editor: editorEl, editorWrap, settings: this.state,
+      bounds: () => ({ width: this.root.clientWidth, height: this.root.clientHeight }), view: this.viewport, edits: this.edits, notify,
       hideBlock: (s) => this.textLayer.setHidden(s),
     });
     const ctx: ToolContext = {

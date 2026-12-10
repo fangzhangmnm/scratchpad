@@ -11,6 +11,8 @@ import { newGuid } from "../document/guid.js";
 export interface TextEditorDeps {
   editor: HTMLTextAreaElement;
   editorWrap: HTMLElement;
+  /** 白板自己那一块的尺寸（CSS px）。编辑框最大只能长到它的 80% 宽、70% 高（宿主给的容器多大，就按多大算，不按整个页面）。 */
+  bounds: () => { width: number; height: number };
   settings: Readonly<WhiteboardSettings>;
   view: ViewportReader;
   edits: Edits;
@@ -59,6 +61,9 @@ export class TextEditor {
     editor.value = stroke ? stroke.source : "";
     editor.style.width = sw > 0 ? sw + "px" : "";
     editor.style.height = sh > 0 ? sh + "px" : "";
+    const b = this.d.bounds();
+    editor.style.maxWidth = Math.max(80, Math.round(b.width * 0.8)) + "px";
+    editor.style.maxHeight = Math.max(24, Math.round(b.height * 0.7)) + "px";
     editorWrap.style.left = `${sx}px`;
     editorWrap.style.top = `${sy}px`;
     editorWrap.hidden = false;

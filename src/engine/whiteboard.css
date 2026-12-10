@@ -89,8 +89,7 @@
   display: block;
   min-width: 80px;             /* 拖出来的框可以很窄；放宽 */
   min-height: 24px;            /* 一行 */
-  max-width: 80vw;
-  max-height: 70vh;
+  /* 最大尺寸 = 白板那一块的 80% 宽、70% 高，由 input/text-editor.ts 打开时按容器算好写在 style 上 */
   padding: 0;                   /* 关键：编辑器和渲染后的字位置必须一致 */
   margin: 0;
   border: 0;
