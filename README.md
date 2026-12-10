@@ -54,12 +54,11 @@ python -m http.server 8000
 
 ## 部署
 
-GitHub Pages，纯静态，不需要 build：
+GitHub Pages（`.github/workflows/deploy.yml`）：`prod` 分支 → 网站根（正式版），`main` 分支 → `/dev/`（开发版）。
 
-1. 新仓库 `scratchpad`（public，GH Pages 免费层要求）。
-2. push 上去。
-3. Settings → Pages → Source: **Deploy from a branch**, Branch: `main` / `/ (root)`。
-4. 改了客户端代码要让已装 PWA 的人感知到 → bump [`service-worker.js`](service-worker.js) 里的 `CACHE_VERSION`。
+- 改了程序：`./bump.sh vN-YYYY-MM-DD` 升版本号 → `bash scripts/build.sh`（类型检查 + 引擎守卫 + 打包到 `dist/scratchpad-<hash>.mjs`，随源一起提交）→ 推 `main`。
+- 已装的 PWA 靠 `dist/` 里包名的内容哈希发现新版，不用手动改离线壳的版本。
+- 白板引擎另有自己的包和版本号（`@internal/whiteboard`，`scripts/engine-*.sh`），和 app 的版本号是两套。
 
 ## 架构
 
@@ -120,7 +119,7 @@ meta (key/value)
 ```
 
 库的第 2 版（2026-12-10）起存整包字节。第 1 版逐笔存的 `strokes` 不读、不转换，升级时删掉：
-**设备上第 1 版（v33 和之前）留下的那张草稿，升到这一版之后就没有了**（user 12-10：「不带。死了就死了。」）。
+**设备上第 1 版（v33 和之前）留下的那张草稿，升到 v34 之后就没有了**（user 12-10：「不带。死了就死了。」）。
 
 主题选择存 localStorage `scratchpad.theme`（防 FOUC 内联 script 要早于样式表读）。
 
