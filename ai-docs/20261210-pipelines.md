@@ -36,7 +36,7 @@ flowchart TD
 | 套索圈选 | A（不改文档） | 工具 = 套索；抬手时 `selection.set`，只叫 `requestPaint` |
 | 拖动选区 / 拖动文字块 | A | 套索 / 文字工具；拖的过程中 `store.translate`，抬手时 `edits.recordMoved` |
 | 新建 / 改文字块 | A + 文字编辑框 | 文字工具拖出框或点已有的块 → `text-editor.open`；Enter → `edits.add` / `edits.editText`；清空 = `edits.erase` |
-| 平移 / 缩放 | B 视图 | 两指、滚轮、平移工具、空格临时平移、键盘 `+ - 0`、`setView` |
+| 平移 / 缩放 | B 视图 | 两指、滚轮、平移工具、空格临时平移、键盘 `+ - 0`、`setView`、`fitView`（对到写过的范围） |
 | 删除 / 复制选区、清空这一张 | C 宿主直接叫 | `deleteSelection` / `duplicateSelection` / `clearPage` → `edits` |
 | undo / redo | C | 键盘、两指 / 三指轻点 → `edits.undo` / `redo` |
 | 翻张、加一张、删一张 | C | `openPage` / `addPage` / `removePage`（ScratchPad 外壳不用） |

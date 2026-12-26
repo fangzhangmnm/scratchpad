@@ -18,7 +18,7 @@ export type { GridMode, Html2CanvasLike, ImageOptions, ItemCounts, KatexLike, Lo
 
 ## 2. Whiteboard：dist/whiteboard.d.ts
 
-`private` 的那几行是 tsc 照实打出来的，宿主用不到。公开成员 31 个。
+`private` 的那几行是 tsc 照实打出来的，宿主用不到。公开成员 32 个（2026-12-26 加了 `fitView`，Claude Code，会话 wxhw-kb5）。
 
 ```ts
 import { GRID_MODES } from "./view/renderer.js";
@@ -95,6 +95,11 @@ export declare class Whiteboard {
     setView(patch: Partial<WhiteboardView>): void;
     /** 世界原点放到画板中心，缩放回 1。 */
     resetView(): void;
+    /**
+     * 把翻开的这一张上写过的范围放到画板中间，四周至少留 padding（画板内的 CSS px）。装不下就缩小，装得下就是原大，不放大。
+     * 空的 = resetView()。
+     */
+    fitView(padding?: number): void;
     /** 以画板中心为锚缩放 (factor > 1 放大) */
     zoomBy(factor: number): void;
     /** 宿主在页面级尺寸信号（window.resize、visualViewport）来时调；画布自己的尺寸变化引擎自己看着。 */

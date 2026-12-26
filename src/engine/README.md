@@ -30,7 +30,7 @@ wb.load(bytesOrNull);                           // null = 一副空白的；读�
 - **键盘快捷键**：宿主自己挂，再调 `undo` / `redo` / `configure` / `deleteSelection` 这些。
 - **公式**：想要就 `wb.provide({ katex })`（页面上要有 KaTeX 的样式表）；不交时公式照源文本显示。
 - **画成图**：`wb.renderImage({ region, pixelRatio, ... })` 把翻开的那一张画到一块画布上，宿主拿去存 PNG、拼 PDF。有文字块时要先 `wb.provide({ html2canvas })`，没交的话文字块画不上，回执的 `textsSkipped` 里有数。
-- **视图、翻到哪一张**不在字节里。想跨次打开记住：听 `onViewChange` / `onPageChange`，自己存 `wb.view` / `wb.currentPageId`，打开时 `setView` / `openPage`。
+- **视图、翻到哪一张**不在字节里。想跨次打开记住：听 `onViewChange` / `onPageChange`，自己存 `wb.view` / `wb.currentPageId`，打开时 `setView` / `openPage`。不记的话，读进来之后叫 `wb.fitView()`，上次写的就在眼前。
 - **系统手势屏蔽**（页面缩放、三指、双击选词、长按菜单）引擎只管自己那一块；想铺满整页就对自己的 `document` 调 `guardSystemGestures`。
 - **层级**：`.wb-root` 不另起层叠上下文；想把编辑框关在白板里面，给容器加 `isolation: isolate`。
 

@@ -30,6 +30,7 @@
 // · edited by Claude Fable 5.2 2026-12-10（白板工单第 3 件：字节格式、多张、「变了」收成一个信号）
 // · edited by Claude Fable 5.2 2026-12-10（白板工单第 4 件：对宿主的入口收窄——configure / setView / provide /
 //   renderImage / refreshTheme；颜色改读引擎自己的 --wb-* 变量）
+// · edited by Claude Code（会话 wxhw-kb5）2026-12-26（加 fitView：小黑屋重开一块白板时，先看得到上次写的）
 
 import { StrokeStore } from "./document/stroke-store.js";
 import { Edits } from "./document/edits.js";
@@ -331,6 +332,17 @@ export class Whiteboard {
   /** 世界原点放到画板中心，缩放回 1。 */
   resetView(): void {
     this.viewport.set(this.renderer.viewWidth / 2, this.renderer.viewHeight / 2, 1);
+  }
+  /**
+   * 把翻开的这一张上写过的范围放到画板中间，四周至少留 padding（画板内的 CSS px）。装不下就缩小，装得下就是原大，不放大。
+   * 空的 = resetView()。
+   */
+  fitView(padding = 24): void {
+    const box = this.store.boundingBox(), w = this.renderer.viewWidth, h = this.renderer.viewHeight;
+    if (!box) { this.resetView(); return; }
+    const roomX = Math.max(1, w - padding * 2), roomY = Math.max(1, h - padding * 2);
+    const scale = this.viewport.clampScale(Math.min(1, roomX / Math.max(1, box.x1 - box.x0), roomY / Math.max(1, box.y1 - box.y0)));
+    this.viewport.set(w / 2 - (box.x0 + box.x1) / 2 * scale, h / 2 - (box.y0 + box.y1) / 2 * scale, scale);
   }
   /** 以画板中心为锚缩放 (factor > 1 放大) */
   zoomBy(factor: number): void {
