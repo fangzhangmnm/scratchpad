@@ -1,6 +1,6 @@
 # @internal/whiteboard — 白板引擎
 
-> created 2026-12-10 by Claude Fable 5.2 · as-of 2026-12-10（开发期，版本 0.0.0；字节格式 0.1.0）
+> created 2026-12-10 by Claude Fable 5.2 · as-of 2026-12-26（版本 1.0.0，user 当日批准导出面；字节格式 0.1.0）
 > 源在 ScratchPad 仓的 `src/engine/`，由 ScratchPad 维护；ScratchPad 的全屏外壳（`src/shell/`）是第一个宿主，直接用源。
 > 别的 app 装打出来的包（`vendor-pkgs/internal-whiteboard-<版本>.tgz`）。
 
@@ -45,4 +45,4 @@ wb.load(bytesOrNull);                           // null = 一副空白的；读�
 | 发版（0.0.0 会被拒；标签 `whiteboard-v<版本>`） | `bash scripts/engine-release.sh` |
 | 宿主收发过的版本（在宿主仓根跑） | `bash "../20260520 ScratchPad/scripts/engine-pull-package.sh"` |
 
-版本号在 `src/engine/package.json`。第一个版本号要等 user 看过真实的导出面；之后升小号、大号先问 user。
+版本号在 `src/engine/package.json`。1.0.0 = user 2026-12-26「白板批准1.0」；之后升小号、大号先问 user。

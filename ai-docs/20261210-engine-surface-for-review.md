@@ -2,7 +2,7 @@
 
 > created 2026-12-10 by Claude Fable 5.2 · as-of 2026-12-10（ScratchPad 本地 main 9e6a468；包 `@internal/whiteboard` 0.0.0；字节格式 0.1.0）
 > 下面的代码块是 `bash scripts/engine-pack.sh` 打出来的包里的真实文件，原样贴的，没有手改。
-> 第一个版本号要等 user 看过这一份（家规；白板工单第 4 件）。看过之前版本停在 0.0.0，发版脚本拒发。
+> **已批准：user 2026-12-26「白板批准1.0，合，推」，包发 1.0.0，标签 `whiteboard-v1.0.0`。** 下文贴的清单和包名里的 0.0.0 是送审那一份的原样。edited by Claude Code（会话 wxhw-kb5）2026-12-26
 
 宿主能拿到的东西只有 `index.d.ts` 里列的这些：一个类 `Whiteboard`、三个值（`GRID_MODES`、`guardSystemGestures`、`FORMAT_VERSION`）、一个错误类 `WhiteboardFormatError`、十三个类型。
 
